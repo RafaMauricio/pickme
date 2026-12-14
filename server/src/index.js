@@ -9,6 +9,7 @@ import { router as employeesRouter, publicEmployee, ensureAdmin } from './employ
 import { serveWeb } from './static.js';
 import { router as reportsRouter } from './reports.js';
 import { router as correctionsRouter } from './corrections.js';
+import { router as dashboardRouter } from './dashboard.js';
 
 const app = express();
 app.use(cors());
@@ -70,6 +71,7 @@ app.use(employeesRouter);
 app.use(punchesRouter);
 app.use(reportsRouter);
 app.use(correctionsRouter);
+app.use(dashboardRouter);
 
 serveWeb(app);
 ensureAdmin();

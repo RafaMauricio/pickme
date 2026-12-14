@@ -113,6 +113,15 @@ Depois, na app de telemóvel, defina `EXPO_PUBLIC_API_URL` com o endereço públ
 | DELETE | `/corrections/punches/:id`       | (admin) `{ reason }` |
 | GET    | `/audit`                         | (admin) `?employeeId=` → últimas 200 alterações |
 
+## Fase 6 — Novo design e painel do admin ✅
+
+- **Funcionário:** ecrã de picagem com relógio ao vivo, estado (em serviço / em pausa / fora), botão principal por cor,
+  horas de hoje e da semana a atualizar, linha do tempo do dia; navegação inferior (telemóvel) ou barra lateral (computador); página **Perfil**
+- **Admin — Painel** (`GET /dashboard`): indicadores (ativos, picaram hoje, horas hoje/semana, incidências),
+  cartão "O meu ponto", gráfico das horas da equipa nos últimos 7 dias com média, **alertas**
+  (dias sem saída, turnos com mais de 10h, quem ainda não picou) e tabela das picagens de hoje; atualiza a cada minuto
+- Clicar num alerta ou numa linha abre o histórico desse funcionário
+
 ## Endereço de produção
 
 https://pickme-2gfg.onrender.com — a app web é **instalável no telemóvel** (Android: menu ⋮ → "Instalar app"; iPhone: Partilhar → "Adicionar ao ecrã principal").

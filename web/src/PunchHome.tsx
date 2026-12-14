@@ -31,7 +31,7 @@ function workedToday(punches: Punch[], now: number) {
   return Math.max(0, Math.floor(ms / 60000));
 }
 
-export function PunchHome({ employee, onShowHistory }: { employee: Employee; onShowHistory: () => void }) {
+export function PunchHome({ employee, onShowHistory, compact = false }: { employee: Employee; onShowHistory: () => void; compact?: boolean }) {
   const [state, setState] = useState<State>('none');
   const [allowed, setAllowed] = useState<PunchType[]>([]);
   const [punches, setPunches] = useState<Punch[]>([]);
@@ -97,14 +97,16 @@ export function PunchHome({ employee, onShowHistory }: { employee: Employee; onS
   const firstName = employee.name.split(' ')[0];
 
   return (
-    <div className="ph">
-      <div className="ph-hello">
+    <div className={compact ? 'ph compact' : 'ph'}>
+      {compact && <h3 className="ph-compact-title">O meu ponto</h3>}
+      {!compact && <div className="ph-hello">
         <h2>Olá, {firstName}</h2>
         <p>{now.toLocaleDateString('pt-PT', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</p>
-      </div>
+      </div>}
 
       <section className="ph-clock card">
         <div className="ph-time" aria-live="off">{now.toLocaleTimeString('pt-PT')}</div>
+        {compact && <p className="ph-date">{now.toLocaleDateString('pt-PT', { weekday: 'long', day: 'numeric', month: 'long' })}</p>}
         <span className={`pill pill-${status.cls}`}><i />{status.text}</span>
         {working && firstIn && <p className="muted small">Entrada às {hhmm(firstIn.at)}</p>}
         {state === 'break_start' && last && <p className="muted small">Pausa desde as {hhmm(last.at)}</p>}
@@ -127,8 +129,11 @@ export function PunchHome({ employee, onShowHistory }: { employee: Employee; onS
             <Icon name={message.kind === 'ok' ? 'check' : 'alert'} size={18} />{message.text}
           </p>
         )}
-        <button className="ph-link" onClick={onShowHistory}>Ver o meu histórico <Icon name="chevron" size={16} /></button>
+        {compact
+          ? <p className="ph-today-line">Hoje: <strong>{fmtMin(todayMin)}</strong>{lastLocation ? ` · ${lastLocation}` : ''}</p>
+          : <button className="ph-link" onClick={onShowHistory}>Ver o meu histórico <Icon name="chevron" size={16} /></button>}
       </section>
+      {!compact && <>
 
       <section className="ph-info">
         <div className="info-card">
@@ -158,6 +163,7 @@ export function PunchHome({ employee, onShowHistory }: { employee: Employee; onS
           </ol>
         )}
       </section>
+      </>}
     </div>
   );
 }

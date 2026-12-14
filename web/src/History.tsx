@@ -31,11 +31,11 @@ function rangeLabel(mode: Mode, from: Date, to: Date) {
   return `${f} – ${t}`;
 }
 
-export function History({ me }: { me: Employee }) {
+export function History({ me, initialEmployeeId }: { me: Employee; initialEmployeeId?: number }) {
   const isAdmin = me.role === 'admin';
   const [mode, setMode] = useState<Mode>('semana');
   const [anchor, setAnchor] = useState(() => new Date());
-  const [selected, setSelected] = useState<number | 'team'>(isAdmin ? 'team' : me.id);
+  const [selected, setSelected] = useState<number | 'team'>(initialEmployeeId ?? (isAdmin ? 'team' : me.id));
   const [employees, setEmployees] = useState<Employee[]>([]);
 
   const { from, to } = useMemo(() => range(mode, anchor), [mode, anchor]);

@@ -6,6 +6,7 @@ import { LocationsAdmin } from './Locations';
 import { Profile } from './Profile';
 import { PunchHome } from './PunchHome';
 import { Icon } from './Icons';
+import { AdminDashboard } from './AdminDashboard';
 
 type Tab = 'inicio' | 'historico' | 'funcionarios' | 'locais' | 'perfil';
 const TABS: { id: Tab; label: string; icon: Parameters<typeof Icon>[0]['name']; admin?: boolean }[] = [
@@ -21,10 +22,12 @@ const TITLES: Record<Tab, string> = {
 
 export function Home({ employee, onLogout }: { employee: Employee; onLogout: () => void }) {
   const [tab, setTab] = useState<Tab>('inicio');
+  const [historyFor, setHistoryFor] = useState<number | undefined>();
+  const isAdmin = employee.role === 'admin';
   const tabs = TABS.filter((t) => !t.admin || employee.role === 'admin');
   const initials = employee.name.split(' ').filter(Boolean).slice(0, 2).map((w) => w[0]).join('').toUpperCase();
 
-  const go = (t: Tab) => { setTab(t); window.scrollTo({ top: 0 }); };
+  const go = (t: Tab, who?: number) => { setHistoryFor(who); setTab(t); window.scrollTo({ top: 0 }); };
 
   return (
     <div className="shell">
@@ -49,14 +52,19 @@ export function Home({ employee, onLogout }: { employee: Employee; onLogout: () 
         {/* Barra superior (telemóvel) */}
         <header className="appbar">
           <div className="logo small light">P</div>
-          <strong>{tab === 'inicio' ? 'Pickme' : TITLES[tab]}</strong>
+          <strong>{tab === 'inicio' ? (isAdmin ? 'Painel' : 'Pickme') : TITLES[tab]}</strong>
           <button className="icon-btn light" title="Perfil" onClick={() => go('perfil')}><Icon name="user" /></button>
         </header>
-        <header className="deskbar"><h1>{TITLES[tab]}</h1></header>
+        <header className={`deskbar${isAdmin && tab === 'inicio' ? ' wide' : ''}`}>
+          <h1>{isAdmin && tab === 'inicio' ? 'Painel' : TITLES[tab]}</h1>
+          {isAdmin && tab === 'inicio' && <p className="muted">Olá, {employee.name.split(' ')[0]}. Aqui tem o resumo de hoje.</p>}
+        </header>
 
-        <main className="content">
-          {tab === 'inicio' && <PunchHome employee={employee} onShowHistory={() => go('historico')} />}
-          {tab === 'historico' && <History me={employee} />}
+        <main className={`content${isAdmin && tab === 'inicio' ? ' wide' : ''}`}>
+          {tab === 'inicio' && (isAdmin
+            ? <AdminDashboard me={employee} onShowHistory={() => go('historico')} onOpenEmployee={(id) => go('historico', id)} />
+            : <PunchHome employee={employee} onShowHistory={() => go('historico')} />)}
+          {tab === 'historico' && <History key={historyFor ?? 'x'} me={employee} initialEmployeeId={historyFor} />}
           {tab === 'funcionarios' && <EmployeesAdmin me={employee} />}
           {tab === 'locais' && <LocationsAdmin />}
           {tab === 'perfil' && <Profile employee={employee} onLogout={onLogout} />}

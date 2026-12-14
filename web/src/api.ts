@@ -137,3 +137,20 @@ export const correctionsApi = {
     request<{ ok: true }>(`/corrections/punches/${id}`, { method: 'DELETE', body: JSON.stringify({ reason }) }),
   audit: (employeeId?: number) => request<{ entries: AuditEntry[] }>(`/audit${employeeId ? `?employeeId=${employeeId}` : ''}`),
 };
+
+type Ref = { id: number; name: string; employeeNumber: string };
+export type Dashboard = {
+  today: string;
+  kpis: {
+    activeEmployees: number; totalEmployees: number; punchedToday: number; workingNow: number; onBreakNow: number;
+    hoursTodayMin: number; hoursWeekMin: number; incidents: number;
+  };
+  week: { date: string; workedMin: number }[];
+  weekAverageMin: number;
+  alerts: { incidents: { employee: Ref; date: string }[]; longShifts: { employee: Ref; workedMin: number }[]; notPunched: Ref[] };
+  todayRows: {
+    employee: Ref; location: string | null; firstIn: string | null; lastOut: string | null;
+    breakMin: number; workedMin: number; status: 'servico' | 'pausa' | 'terminado' | 'incompleto'; lastAt: string;
+  }[];
+};
+export const dashboardApi = { get: () => request<Dashboard>('/dashboard') };
