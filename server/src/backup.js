@@ -66,7 +66,11 @@ async function uploadRemote(file) {
     lastRemote = { at: new Date().toISOString(), ok: true, error: null, file: name };
     console.log(`Cópia enviada para o armazenamento externo: ${cfg.prefix}${name}`);
   } catch (e) {
-    lastRemote = { at: new Date().toISOString(), ok: false, error: e.message, file: null };
+    // Pistas para diagnosticar (sem revelar o segredo): bucket, endereço, fim da chave e tamanhos (R2: 32 e 64)
+    let host = cfg.endpoint ?? 'AWS';
+    try { host = new URL(normalizeEndpoint(cfg.endpoint)).host; } catch { /* já explicado na mensagem */ }
+    const hint = `bucket "${cfg.bucket}" · ${host} · chave …${cfg.accessKeyId.slice(-4)} (${cfg.accessKeyId.length} car.) · segredo ${cfg.secretAccessKey.length} car.`;
+    lastRemote = { at: new Date().toISOString(), ok: false, error: `${e.message} — ${hint}`, file: null };
     console.error('Falha ao enviar cópia para o armazenamento externo:', e.message);
   }
 }
