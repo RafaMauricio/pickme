@@ -1,0 +1,163 @@
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { getPosition, PUNCH_BUTTONS, punchesApi, reportsApi, type Employee, type Punch, type PunchType } from './api';
+import { fmtMin } from './History';
+import { PunchMeta } from './Corrections';
+import { Icon } from './Icons';
+
+type State = PunchType | 'none';
+const STATUS: Record<State, { text: string; cls: string }> = {
+  none: { text: 'Sem entrada hoje', cls: 'off' },
+  out: { text: 'Fora de serviço', cls: 'off' },
+  in: { text: 'Em serviço', cls: 'on' },
+  break_end: { text: 'Em serviço', cls: 'on' },
+  break_start: { text: 'Em pausa', cls: 'pause' },
+};
+const ACTION_ICON: Record<PunchType, 'login' | 'logout' | 'coffee' | 'play'> = {
+  in: 'login', out: 'logout', break_start: 'coffee', break_end: 'play',
+};
+const hhmm = (d: Date | string) => new Date(d).toLocaleTimeString('pt-PT', { hour: '2-digit', minute: '2-digit' });
+const key = (d: Date) => d.toLocaleDateString('sv-SE');
+
+// Minutos trabalhados a partir das picagens de hoje (o troço aberto conta até agora)
+function workedToday(punches: Punch[], now: number) {
+  let ms = 0;
+  let start: number | null = null;
+  for (const p of punches) {
+    const t = new Date(p.at).getTime();
+    if (p.type === 'in' || p.type === 'break_end') start = t;
+    else if (start !== null) { ms += t - start; start = null; }
+  }
+  if (start !== null) ms += now - start;
+  return Math.max(0, Math.floor(ms / 60000));
+}
+
+export function PunchHome({ employee, onShowHistory }: { employee: Employee; onShowHistory: () => void }) {
+  const [state, setState] = useState<State>('none');
+  const [allowed, setAllowed] = useState<PunchType[]>([]);
+  const [punches, setPunches] = useState<Punch[]>([]);
+  const [week, setWeek] = useState<{ min: number; at: number } | null>(null);
+  const [busy, setBusy] = useState<PunchType | null>(null);
+  const [message, setMessage] = useState<{ kind: 'error' | 'ok'; text: string } | null>(null);
+  const [now, setNow] = useState(() => new Date());
+
+  useEffect(() => {
+    const id = setInterval(() => setNow(new Date()), 1000);
+    return () => clearInterval(id);
+  }, []);
+
+  const load = useCallback(async () => {
+    const today = new Date();
+    const monday = new Date(today.getFullYear(), today.getMonth(), today.getDate() - ((today.getDay() + 6) % 7));
+    const sunday = new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + 6);
+    const [t, w] = await Promise.all([punchesApi.today(), reportsApi.hours(key(monday), key(sunday)).catch(() => null)]);
+    setState(t.state);
+    setAllowed(t.allowed);
+    setPunches(t.punches);
+    if (w) setWeek({ min: w.totals.workedMin, at: Date.now() });
+  }, []);
+
+  useEffect(() => {
+    load().catch((e) => setMessage({ kind: 'error', text: e.message }));
+  }, [load]);
+
+  useEffect(() => {
+    if (message?.kind !== 'ok') return;
+    const id = setTimeout(() => setMessage(null), 6000);
+    return () => clearTimeout(id);
+  }, [message]);
+
+  async function punch(type: PunchType) {
+    setBusy(type);
+    setMessage(null);
+    try {
+      const pos = await getPosition();
+      const { punch } = await punchesApi.punch(type, pos);
+      const done = type.startsWith('break') ? 'registado' : 'registada';
+      setMessage({ kind: 'ok', text: `${punch.label} ${done} às ${hhmm(punch.at)} · ${punch.locationName}` });
+      await load();
+    } catch (e) {
+      setMessage({ kind: 'error', text: (e as Error).message });
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  const working = state === 'in' || state === 'break_end';
+  const todayMin = workedToday(punches, now.getTime());
+  const weekMin = week ? week.min + (working ? Math.floor((now.getTime() - week.at) / 60000) : 0) : null;
+  const last = punches.at(-1);
+  const lastLocation = [...punches].reverse().find((p) => p.locationName)?.locationName;
+  const firstIn = punches.find((p) => p.type === 'in');
+
+  // Ação principal (botão grande) e secundária
+  const primary = useMemo<PunchType | undefined>(
+    () => (['out', 'in', 'break_end'] as PunchType[]).find((t) => allowed.includes(t)) ?? allowed[0], [allowed]);
+  const secondary = allowed.filter((t) => t !== primary);
+  const status = STATUS[state];
+  const firstName = employee.name.split(' ')[0];
+
+  return (
+    <div className="ph">
+      <div className="ph-hello">
+        <h2>Olá, {firstName}</h2>
+        <p>{now.toLocaleDateString('pt-PT', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</p>
+      </div>
+
+      <section className="ph-clock card">
+        <div className="ph-time" aria-live="off">{now.toLocaleTimeString('pt-PT')}</div>
+        <span className={`pill pill-${status.cls}`}><i />{status.text}</span>
+        {working && firstIn && <p className="muted small">Entrada às {hhmm(firstIn.at)}</p>}
+        {state === 'break_start' && last && <p className="muted small">Pausa desde as {hhmm(last.at)}</p>}
+
+        {primary && (
+          <button className={`ph-main ph-${primary}`} disabled={!!busy} onClick={() => punch(primary)}>
+            {busy === primary ? <span className="spinner" /> : <Icon name={ACTION_ICON[primary]} />}
+            {busy === primary ? 'A obter localização…' : PUNCH_BUTTONS[primary]}
+          </button>
+        )}
+        {secondary.map((t) => (
+          <button key={t} className="ph-secondary" disabled={!!busy} onClick={() => punch(t)}>
+            {busy === t ? <span className="spinner dark" /> : <Icon name={ACTION_ICON[t]} size={20} />}
+            {busy === t ? 'A obter localização…' : PUNCH_BUTTONS[t]}
+          </button>
+        ))}
+
+        {message && (
+          <p className={`ph-msg ${message.kind}`} role="status">
+            <Icon name={message.kind === 'ok' ? 'check' : 'alert'} size={18} />{message.text}
+          </p>
+        )}
+        <button className="ph-link" onClick={onShowHistory}>Ver o meu histórico <Icon name="chevron" size={16} /></button>
+      </section>
+
+      <section className="ph-info">
+        <div className="info-card">
+          <span className="info-icon"><Icon name="clock" /></span>
+          <div><small>Horas trabalhadas hoje</small><strong>{fmtMin(todayMin)}</strong></div>
+        </div>
+        <div className="info-card">
+          <span className="info-icon"><Icon name="calendar" /></span>
+          <div><small>Esta semana</small><strong>{weekMin === null ? '—' : fmtMin(weekMin)}</strong></div>
+        </div>
+        <div className="info-card">
+          <span className="info-icon"><Icon name="pin" /></span>
+          <div><small>Local</small><strong>{lastLocation ?? '—'}</strong></div>
+        </div>
+      </section>
+
+      <section className="card ph-today">
+        <h3>Picagens de hoje</h3>
+        {punches.length === 0 ? <p className="muted">Ainda sem picagens hoje.</p> : (
+          <ol className="timeline">
+            {punches.map((p) => (
+              <li key={p.id} className={`tl-${p.type}`}>
+                <span className="time">{hhmm(p.at)}</span>
+                <span>{p.label} <PunchMeta p={p} /></span>
+              </li>
+            ))}
+          </ol>
+        )}
+      </section>
+    </div>
+  );
+}

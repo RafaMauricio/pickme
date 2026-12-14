@@ -15,7 +15,7 @@
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#4f46e5",
+        "backgroundColor": "#2457e6",
         "foregroundImage": "./assets/pickme-foreground.png"
       },
       "predictiveBackGestureEnabled": false,

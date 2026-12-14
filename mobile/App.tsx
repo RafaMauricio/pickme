@@ -7,7 +7,7 @@ import {
 import { api, punchesApi, PUNCH_BUTTONS, tokenStore, type Employee, type Punch, type PunchType } from './src/api';
 import { getGpsReading } from './src/location';
 
-const BRAND = '#4f46e5';
+const BRAND = '#2457e6';
 
 export default function App() {
   const [employee, setEmployee] = useState<Employee | null>(null);
