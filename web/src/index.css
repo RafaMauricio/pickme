@@ -63,3 +63,21 @@ button.danger { background: #d93f3f; }
 .badge { font-size: 12px; background: #eef0ff; color: var(--brand); padding: 2px 8px; border-radius: 999px; vertical-align: middle; }
 .grid-form { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; align-items: end; }
 .span-2 { grid-column: span 2; }
+
+/* ---- Admin ---- */
+.tabs { display: flex; gap: 4px; justify-content: center; padding: 12px 16px 0; flex-wrap: wrap; }
+.tab { background: none; color: var(--muted); padding: 10px 16px; border-radius: 999px; }
+.tab.active { background: #fff; color: var(--brand); box-shadow: 0 2px 8px rgba(31, 35, 51, 0.08); }
+.checkbox { flex-direction: row; align-items: center; gap: 8px; font-weight: 400; }
+.checkbox input { width: 18px; height: 18px; }
+.row-between { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+.search { padding: 8px 12px; max-width: 200px; }
+.emp { flex: 1; min-width: 200px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.emp .muted { width: 100%; margin-left: 0 !important; }
+.emp-actions { display: flex; gap: 2px; flex-wrap: wrap; }
+.emp-actions button { padding: 6px 8px; font-size: 14px; }
+.danger-text { color: #d93f3f !important; }
+.inactive { opacity: 0.55; }
+.badge.grey { background: #eceef3; color: var(--muted); }
+.credentials { border: 2px solid #1b873f; }
+code { background: #f1f2f7; padding: 2px 6px; border-radius: 6px; font-size: 15px; }

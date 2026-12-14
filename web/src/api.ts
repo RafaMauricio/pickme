@@ -1,4 +1,5 @@
-const API_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:4000';
+// Em desenvolvimento a API corre à parte; em produção é servida no mesmo endereço
+const API_URL = import.meta.env.VITE_API_URL ?? (import.meta.env.DEV ? 'http://localhost:4000' : '');
 const TOKEN_KEY = 'pickme.token';
 
 export type Employee = {
@@ -8,6 +9,8 @@ export type Employee = {
   email: string | null;
   role: 'employee' | 'admin';
   mustChangePassword: boolean;
+  active?: boolean;
+  lastLoginAt?: string | null;
 };
 
 export const tokenStore = {
@@ -88,3 +91,15 @@ export function getPosition(): Promise<Position> {
     );
   });
 }
+
+export type NewEmployee = { employeeNumber: string; name: string; email?: string; role: 'employee' | 'admin' };
+
+export const employeesApi = {
+  list: () => request<{ employees: Employee[] }>('/employees'),
+  create: (e: NewEmployee) =>
+    request<{ employee: Employee; temporaryPassword: string }>('/employees', { method: 'POST', body: JSON.stringify(e) }),
+  update: (id: number, patch: Partial<Pick<Employee, 'name' | 'email' | 'role' | 'active'>>) =>
+    request<{ employee: Employee }>(`/employees/${id}`, { method: 'PATCH', body: JSON.stringify(patch) }),
+  resetPassword: (id: number) =>
+    request<{ temporaryPassword: string }>(`/employees/${id}/reset-password`, { method: 'POST' }),
+};

@@ -1,0 +1,18 @@
+# Deploy no Render: New → Blueprint → escolher este repositório
+services:
+  - type: web
+    name: pickme
+    runtime: docker
+    plan: starter          # o disco persistente exige um plano pago
+    healthCheckPath: /health
+    envVars:
+      - key: JWT_SECRET
+        generateValue: true
+      - key: ADMIN_EMPLOYEE_NUMBER
+        value: admin
+      - key: ADMIN_PASSWORD
+        sync: false        # o Render pede o valor no momento do deploy
+    disk:
+      name: pickme-data
+      mountPath: /data
+      sizeGB: 1

@@ -51,7 +51,34 @@ Monorepo com três partes:
 >
 > ⚠️ Nenhuma validação por GPS é 100% à prova de fraude (um telemóvel com root/jailbreak pode esconder o GPS falso). A app de telemóvel é mais fiável do que a web.
 
-## Como correr
+## Fase 3 — Gestão de funcionários (admin) ✅
+
+- O **primeiro administrador** é criado automaticamente no arranque (`ADMIN_EMPLOYEE_NUMBER` / `ADMIN_PASSWORD`)
+- Separador **Funcionários** (só admins): criar, procurar, desativar/reativar, tornar/tirar admin, gerar nova palavra-passe
+- Ao criar ou repor, é gerada uma **palavra-passe temporária** (mostrada uma única vez, com botão "Copiar dados")
+- Desativar uma conta termina de imediato as sessões abertas dessa pessoa
+
+| Método | Rota                              | Descrição |
+|--------|-----------------------------------|-----------|
+| GET    | `/employees`                      | (admin) lista |
+| POST   | `/employees`                      | (admin) `{ employeeNumber, name, email?, role? }` → `{ employee, temporaryPassword }` |
+| PATCH  | `/employees/:id`                  | (admin) `{ name?, email?, role?, active? }` |
+| POST   | `/employees/:id/reset-password`   | (admin) → `{ temporaryPassword }` |
+
+## Pôr online
+
+A API serve também a app web, por isso é **um único serviço** (ver `Dockerfile`).
+Precisa de um **disco persistente** montado em `/data` (onde fica a base de dados SQLite).
+
+**Render:** New → Blueprint → escolher o repositório (usa `render.yaml`) e definir `ADMIN_PASSWORD`.
+Também funciona em Railway, Fly.io ou qualquer VPS com Docker:
+```bash
+docker build -t pickme .
+docker run -p 4000:4000 -v pickme-data:/data -e JWT_SECRET=... -e ADMIN_PASSWORD=... pickme
+```
+Depois, na app de telemóvel, defina `EXPO_PUBLIC_API_URL` com o endereço público.
+
+## Como correr (desenvolvimento)
 
 ### 1. API
 ```bash

@@ -5,19 +5,12 @@ import { rateLimit } from 'express-rate-limit';
 import { db } from './db.js';
 import { signToken, requireAuth } from './auth.js';
 import { router as punchesRouter } from './punches.js';
+import { router as employeesRouter, publicEmployee, ensureAdmin } from './employees.js';
+import { serveWeb } from './static.js';
 
 const app = express();
 app.use(cors());
 app.use(express.json());
-
-const publicEmployee = (e) => ({
-  id: e.id,
-  employeeNumber: e.employee_number,
-  name: e.name,
-  email: e.email,
-  role: e.role,
-  mustChangePassword: !!e.must_change_password,
-});
 
 // Hash fixo para comparar quando o utilizador não existe (evita revelar por timing)
 const DUMMY_HASH = bcrypt.hashSync('dummy-password', 10);
@@ -71,26 +64,11 @@ app.post('/auth/change-password', requireAuth, (req, res) => {
   res.json({ ok: true });
 });
 
-// Admin: criar funcionário
-app.post('/employees', requireAuth, (req, res) => {
-  if (req.user.role !== 'admin') return res.status(403).json({ error: 'Sem permissão' });
-  const { employeeNumber, name, email, password, role = 'employee' } = req.body || {};
-  if (!employeeNumber || !name || !password || password.length < 8) {
-    return res.status(400).json({ error: 'Nº de funcionário, nome e palavra-passe (8+ caracteres) são obrigatórios' });
-  }
-  try {
-    const r = db
-      .prepare('INSERT INTO employees (employee_number, name, email, password_hash, role) VALUES (?, ?, ?, ?, ?)')
-      .run(String(employeeNumber), name, email || null, bcrypt.hashSync(password, 10), role === 'admin' ? 'admin' : 'employee');
-    const created = db.prepare('SELECT * FROM employees WHERE id = ?').get(r.lastInsertRowid);
-    res.status(201).json({ employee: publicEmployee(created) });
-  } catch (e) {
-    if (String(e.message).includes('UNIQUE')) return res.status(409).json({ error: 'Nº de funcionário ou email já existe' });
-    throw e;
-  }
-});
-
+app.use(employeesRouter);
 app.use(punchesRouter);
+
+serveWeb(app);
+ensureAdmin();
 
 const PORT = Number(process.env.PORT) || 4000;
 app.listen(PORT, '0.0.0.0', () => console.log(`Pickme API a correr em http://localhost:${PORT}`));

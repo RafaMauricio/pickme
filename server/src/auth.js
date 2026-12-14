@@ -1,4 +1,5 @@
 import jwt from 'jsonwebtoken';
+import { db } from './db.js';
 
 const SECRET = process.env.JWT_SECRET || 'dev-only-change-me';
 if (!process.env.JWT_SECRET && process.env.NODE_ENV === 'production') {
@@ -15,8 +16,12 @@ export function requireAuth(req, res, next) {
   if (!token) return res.status(401).json({ error: 'Sessão em falta' });
   try {
     req.user = jwt.verify(token, SECRET);
-    next();
   } catch {
-    res.status(401).json({ error: 'Sessão inválida ou expirada' });
+    return res.status(401).json({ error: 'Sessão inválida ou expirada' });
   }
+  // Confirma que a conta continua ativa e usa o papel atual (não o do token)
+  const row = db.prepare('SELECT role, active FROM employees WHERE id = ?').get(req.user.sub);
+  if (!row || !row.active) return res.status(401).json({ error: 'Conta desativada ou inexistente' });
+  req.user.role = row.role;
+  next();
 }

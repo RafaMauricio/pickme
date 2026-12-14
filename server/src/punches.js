@@ -40,7 +40,7 @@ function startOfToday() {
 const fmtDistance = (m) => (m >= 1000 ? `${(m / 1000).toFixed(1).replace('.', ',')} km` : `${Math.round(m)} m`);
 
 export const router = Router();
-router.use(requireAuth);
+router.use(['/locations', '/punches'], requireAuth);
 const requireAdmin = (req, res, next) =>
   req.user.role === 'admin' ? next() : res.status(403).json({ error: 'Sem permissão' });
 

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { EmployeesAdmin } from './EmployeesAdmin';
 import { getPosition, PUNCH_BUTTONS, punchesApi, type Employee, type Punch, type PunchType, type WorkLocation } from './api';
 
 const STATE_TEXT: Record<string, string> = {
@@ -14,6 +15,7 @@ export function Home({ employee, onLogout }: { employee: Employee; onLogout: () 
   const [state, setState] = useState<string>('none');
   const [allowed, setAllowed] = useState<PunchType[]>([]);
   const [punches, setPunches] = useState<Punch[]>([]);
+  const [tab, setTab] = useState<'picagem' | 'funcionarios' | 'locais'>('picagem');
   const [busy, setBusy] = useState<PunchType | null>(null);
   const [message, setMessage] = useState<{ kind: 'error' | 'ok'; text: string } | null>(null);
 
@@ -53,7 +55,20 @@ export function Home({ employee, onLogout }: { employee: Employee; onLogout: () 
         </div>
       </header>
 
+      {employee.role === 'admin' && (
+        <nav className="tabs">
+          {(['picagem', 'funcionarios', 'locais'] as const).map((t) => (
+            <button key={t} className={tab === t ? 'tab active' : 'tab'} onClick={() => setTab(t)}>
+              {{ picagem: 'Picagem', funcionarios: 'Funcionários', locais: 'Locais de trabalho' }[t]}
+            </button>
+          ))}
+        </nav>
+      )}
+
       <main className="content">
+        {tab === 'funcionarios' && <EmployeesAdmin me={employee} />}
+        {tab === 'locais' && <LocationsAdmin />}
+        {tab === 'picagem' && <>
         <section className="card">
           <p className="muted">{new Date().toLocaleDateString('pt-PT', { weekday: 'long', day: 'numeric', month: 'long' })}</p>
           <h2 className={`state state-${state}`}>{STATE_TEXT[state]}</h2>
@@ -84,7 +99,7 @@ export function Home({ employee, onLogout }: { employee: Employee; onLogout: () 
           )}
         </section>
 
-        {employee.role === 'admin' && <LocationsAdmin />}
+        </>}
       </main>
     </div>
   );
