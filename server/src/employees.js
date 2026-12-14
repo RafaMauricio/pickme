@@ -46,7 +46,9 @@ router.use('/employees', requireAuth, (req, res, next) =>
 
 router.get('/employees', (_req, res) => {
   const rows = db.prepare(`${SELECT} ORDER BY e.active DESC, e.name COLLATE NOCASE`).all();
-  res.json({ employees: rows.map(publicEmployee) });
+  const locs = db.prepare(`SELECT el.employee_id, l.name FROM employee_locations el JOIN locations l ON l.id = el.location_id
+    WHERE l.active = 1 ORDER BY l.name`).all();
+  res.json({ employees: rows.map((e) => ({ ...publicEmployee(e), locationNames: locs.filter((l) => l.employee_id === e.id).map((l) => l.name) })) });
 });
 
 // Cria funcionário. Se não for dada palavra-passe, gera uma temporária e devolve-a (uma única vez).

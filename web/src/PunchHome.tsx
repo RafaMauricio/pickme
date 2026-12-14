@@ -37,6 +37,7 @@ export function PunchHome({ employee, onShowHistory, compact = false }: { employ
   const [punches, setPunches] = useState<Punch[]>([]);
   const [week, setWeek] = useState<{ min: number; at: number; bankMin: number | null } | null>(null);
   const [plan, setPlan] = useState<TodayPlan | null>(null);
+  const [workplaces, setWorkplaces] = useState<{ restricted: boolean; names: string[] } | null>(null);
   const [busy, setBusy] = useState<PunchType | null>(null);
   const [message, setMessage] = useState<{ kind: 'error' | 'ok'; text: string } | null>(null);
   const [now, setNow] = useState(() => new Date());
@@ -55,6 +56,7 @@ export function PunchHome({ employee, onShowHistory, compact = false }: { employ
     setAllowed(t.allowed);
     setPunches(t.punches);
     setPlan(t.plan ?? null);
+    setWorkplaces(t.workplaces ?? null);
     if (w) setWeek({ min: w.totals.workedMin, at: Date.now(), bankMin: w.bankMin });
   }, []);
 
@@ -148,7 +150,7 @@ export function PunchHome({ employee, onShowHistory, compact = false }: { employ
         <div className="info-card">
           <span className="info-icon"><Icon name="history" /></span>
           <div><small>Horário de hoje</small><strong>
-            {plan?.absence ? plan.absence.label : plan?.schedule ? `${plan.schedule.start}–${plan.schedule.end}` : plan ? 'Folga' : '—'}
+            {plan?.absence ? plan.absence.label : plan?.schedule ? `${plan.schedule.start}–${plan.schedule.end}` : plan?.hasSchedule ? 'Folga' : plan ? 'Sem horário' : '—'}
           </strong></div>
         </div>
         <div className="info-card">
@@ -159,7 +161,11 @@ export function PunchHome({ employee, onShowHistory, compact = false }: { employ
         </div>
         <div className="info-card">
           <span className="info-icon"><Icon name="pin" /></span>
-          <div><small>Local</small><strong>{lastLocation ?? '—'}</strong></div>
+          <div>
+            <small>{lastLocation ? 'Local' : workplaces?.restricted ? (workplaces.names.length > 1 ? 'Os seus locais' : 'O seu local') : 'Local'}</small>
+            <strong>{lastLocation ?? (workplaces?.restricted ? workplaces.names.join(', ') : '—')}</strong>
+            {lastLocation && workplaces?.restricted && workplaces.names.length > 1 && <small>Pode picar em: {workplaces.names.join(', ')}</small>}
+          </div>
         </div>
       </section>
 

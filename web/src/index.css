@@ -600,3 +600,9 @@ input.vac { width: 64px; }
 .notif-prefs { display: flex; flex-direction: column; gap: 8px; border-top: 1px solid #eef0f5; padding-top: 12px; }
 .notif-prefs .checkbox { align-items: flex-start; }
 .notif-prefs .checkbox input { margin-top: 2px; flex-shrink: 0; }
+.loc-table tbody tr { cursor: default; }
+.loc-table tbody tr:hover { background: transparent; }
+.loc-col { text-align: center !important; white-space: nowrap; }
+.loc-col input { width: 20px; height: 20px; cursor: pointer; }
+.loc-sum { white-space: nowrap; }
+.info-card small + strong + small { margin-top: 2px; }

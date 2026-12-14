@@ -15,6 +15,7 @@ export type Employee = {
   scheduleName?: string | null;
   scheduleFrom?: string | null;
   vacationDays?: number | null;
+  locationNames?: string[];
 };
 
 export const tokenStore = {
@@ -73,7 +74,10 @@ export const PUNCH_BUTTONS: Record<PunchType, string> = {
 };
 
 export const punchesApi = {
-  today: () => request<{ state: PunchType | 'none'; allowed: PunchType[]; punches: Punch[]; plan?: TodayPlan }>('/punches/today'),
+  today: () => request<{ state: PunchType | 'none'; allowed: PunchType[]; punches: Punch[]; plan?: TodayPlan; workplaces?: { restricted: boolean; names: string[] } }>('/punches/today'),
+  assignments: () => request<{ locations: WorkLocation[]; employees: { id: number; name: string; employeeNumber: string; locationIds: number[] }[] }>('/locations/assignments'),
+  setAssignment: (employeeId: number, locationIds: number[]) =>
+    request<{ locationIds: number[] }>(`/locations/assignments/${employeeId}`, { method: 'PUT', body: JSON.stringify({ locationIds }) }),
   punch: (type: PunchType, pos: Position) =>
     request<{ punch: Punch }>('/punches', { method: 'POST', body: JSON.stringify({ type, ...pos, source: 'web' }) }),
   locations: () => request<{ locations: WorkLocation[] }>('/locations'),
@@ -225,7 +229,7 @@ export type Schedule = { id: number; name: string; days: Partial<Record<'0' | '1
 export type AbsenceType = 'feriado' | 'ferias' | 'folga' | 'baixa' | 'falta_justificada' | 'outro';
 export type DayAbsence = { id: number; type: AbsenceType; label: string; note: string | null; everyone: boolean };
 export type Absence = { id: number; type: AbsenceType; label: string; from: string; to: string; note: string | null; employee: { id: number; name: string } | null };
-export type TodayPlan = { schedule: (ScheduleDay & { expectedMin: number }) | null; absence: DayAbsence | null; lateMin: number; missing: boolean };
+export type TodayPlan = { hasSchedule?: boolean; schedule: (ScheduleDay & { expectedMin: number }) | null; absence: DayAbsence | null; lateMin: number; missing: boolean };
 export const ABSENCE_TYPES: Record<AbsenceType, string> = {
   feriado: 'Feriado', ferias: 'Férias', folga: 'Folga', baixa: 'Baixa médica', falta_justificada: 'Falta justificada', outro: 'Outro',
 };

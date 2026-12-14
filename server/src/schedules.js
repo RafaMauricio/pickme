@@ -155,9 +155,10 @@ export function bankBalance(employeeId, now = new Date()) {
 // Horário e ausência de hoje (para o ecrã de picagem e o painel)
 export function todayPlan(employeeId, now = new Date()) {
   const today = dayKey(now);
-  const { days } = computeCalendar(employeeId, today, today, { now });
+  const { days, hasSchedule } = computeCalendar(employeeId, today, today, { now });
   const d = days[0];
   return {
+    hasSchedule,
     schedule: d?.schedule ? { ...d.schedule, expectedMin: d.expectedMin } : null,
     absence: d?.absence ?? null,
     lateMin: d?.lateMin ?? 0,

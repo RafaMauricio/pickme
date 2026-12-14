@@ -222,6 +222,12 @@ instalada no ecrã principal (Safari → Partilhar → Adicionar ao ecrã princi
 - Usa Web Push: as chaves VAPID são geradas automaticamente e guardadas na base de dados (ou `VAPID_PUBLIC_KEY`/`VAPID_PRIVATE_KEY`).
   `REMINDERS_DISABLED=1` desliga os lembretes.
 
+## Fase 12 — Vários locais por funcionário ✅
+Em **Locais → Onde cada funcionário pode picar**: uma linha por pessoa, uma coluna por local.
+Sem nenhum local marcado, a pessoa pode picar em qualquer local (como antes). Com locais marcados, só nesses; se tentar picar
+noutro local da empresa, a app recusa e diz onde pode picar. O ecrã de picagem mostra os locais da pessoa.
+`GET /locations/assignments` e `PUT /locations/assignments/:employeeId { locationIds }` (admin).
+
 ## Endereço de produção
 
 https://pickme-2gfg.onrender.com — a app web é **instalável no telemóvel** (Android: menu ⋮ → "Instalar app"; iPhone: Partilhar → "Adicionar ao ecrã principal").

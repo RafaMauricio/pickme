@@ -51,6 +51,44 @@ const requireAdmin = (req, res, next) =>
   req.user.role === 'admin' ? next() : res.status(403).json({ error: 'Sem permissão' });
 
 // ---- Locais de trabalho ----
+
+/** Locais onde o funcionário pode picar. Sem locais atribuídos = todos os locais ativos. */
+export function allowedLocations(employeeId) {
+  const assigned = db.prepare(`SELECT l.* FROM employee_locations el JOIN locations l ON l.id = el.location_id
+    WHERE el.employee_id = ? AND l.active = 1 ORDER BY l.name`).all(employeeId);
+  if (assigned.length) return { restricted: true, locations: assigned };
+  return { restricted: false, locations: db.prepare('SELECT * FROM locations WHERE active = 1 ORDER BY name').all() };
+}
+
+// Atribuição de locais por funcionário (admin)
+router.get('/locations/assignments', requireAdmin, (_req, res) => {
+  const employees = db.prepare('SELECT id, name, employee_number FROM employees WHERE active = 1 ORDER BY name COLLATE NOCASE').all();
+  const pairs = db.prepare('SELECT employee_id, location_id FROM employee_locations el JOIN locations l ON l.id = el.location_id WHERE l.active = 1').all();
+  res.json({
+    locations: db.prepare('SELECT * FROM locations WHERE active = 1 ORDER BY name').all().map(publicLocation),
+    employees: employees.map((e) => ({
+      id: e.id, name: e.name, employeeNumber: e.employee_number,
+      locationIds: pairs.filter((p) => p.employee_id === e.id).map((p) => p.location_id),
+    })),
+  });
+});
+
+router.put('/locations/assignments/:employeeId', requireAdmin, (req, res) => {
+  const emp = db.prepare('SELECT id FROM employees WHERE id = ?').get(Number(req.params.employeeId));
+  if (!emp) return res.status(404).json({ error: 'Funcionário não encontrado' });
+  const ids = req.body?.locationIds;
+  if (!Array.isArray(ids) || !ids.every((i) => Number.isInteger(i))) return res.status(400).json({ error: 'Lista de locais inválida' });
+  const valid = ids.filter((i) => db.prepare('SELECT 1 FROM locations WHERE id = ? AND active = 1').get(i));
+  if (valid.length !== ids.length) return res.status(400).json({ error: 'Local não encontrado' });
+  db.exec('BEGIN');
+  try {
+    db.prepare('DELETE FROM employee_locations WHERE employee_id = ?').run(emp.id);
+    const ins = db.prepare('INSERT INTO employee_locations (employee_id, location_id) VALUES (?, ?)');
+    for (const i of new Set(valid)) ins.run(emp.id, i);
+    db.exec('COMMIT');
+  } catch (e) { db.exec('ROLLBACK'); throw e; }
+  res.json({ locationIds: [...new Set(valid)] });
+});
 router.get('/locations', (_req, res) => {
   res.json({ locations: db.prepare('SELECT * FROM locations WHERE active = 1 ORDER BY name').all().map(publicLocation) });
 });
@@ -69,6 +107,7 @@ router.post('/locations', requireAdmin, (req, res) => {
 
 router.delete('/locations/:id', requireAdmin, (req, res) => {
   db.prepare('UPDATE locations SET active = 0 WHERE id = ?').run(Number(req.params.id));
+  db.prepare('DELETE FROM employee_locations WHERE location_id = ?').run(Number(req.params.id));
   res.json({ ok: true });
 });
 
@@ -78,7 +117,11 @@ router.get('/punches/today', (req, res) => {
     SELECT p.*, l.name AS location_name FROM punches p LEFT JOIN locations l ON l.id = p.location_id
     WHERE p.employee_id = ? AND p.created_at >= ? AND p.deleted_at IS NULL ORDER BY p.created_at, p.id`).all(req.user.sub, startOfToday());
   const state = currentState(req.user.sub);
-  res.json({ state, allowed: NEXT_ALLOWED[state], punches: punches.map(publicPunch), plan: todayPlan(req.user.sub) });
+  const where = allowedLocations(req.user.sub);
+  res.json({
+    state, allowed: NEXT_ALLOWED[state], punches: punches.map(publicPunch), plan: todayPlan(req.user.sub),
+    workplaces: { restricted: where.restricted, names: where.locations.map((l) => l.name) },
+  });
 });
 
 router.post('/punches', (req, res) => {
@@ -102,14 +145,24 @@ router.post('/punches', (req, res) => {
     return res.status(409).json({ error: `Não pode registar "${PUNCH_LABELS[type]}" agora.` });
   }
 
-  // Encontrar o local de trabalho mais próximo
-  const locations = db.prepare('SELECT * FROM locations WHERE active = 1').all();
+  // Encontrar o local de trabalho mais próximo, entre os que este funcionário pode usar
+  const { restricted, locations } = allowedLocations(req.user.sub);
   if (!locations.length) return res.status(422).json({ error: 'Ainda não há locais de trabalho configurados. Contacte o administrador.' });
-  const nearest = locations
+  const byDistance = (list) => list
     .map((l) => ({ l, d: distanceMeters(latitude, longitude, l.latitude, l.longitude) }))
-    .sort((a, b) => a.d - b.d)[0];
+    .sort((a, b) => a.d - b.d);
+  const nearest = byDistance(locations)[0];
 
   if (nearest.d > nearest.l.radius_m) {
+    if (restricted) {
+      // Está noutro local da empresa, mas que não é o seu?
+      const other = byDistance(db.prepare('SELECT * FROM locations WHERE active = 1').all()).find((x) => x.d <= x.l.radius_m);
+      if (other) {
+        return res.status(422).json({
+          error: `Está em "${other.l.name}", mas só pode picar em: ${locations.map((l) => l.name).join(', ')}. Fale com o administrador se precisar.`,
+        });
+      }
+    }
     return res.status(422).json({
       error: `Está fora do local de trabalho: a ${fmtDistance(nearest.d)} de "${nearest.l.name}" (máximo ${nearest.l.radius_m} m).`,
     });

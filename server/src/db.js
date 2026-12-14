@@ -206,3 +206,12 @@ for (const [col, def] of [['remind_in', 1], ['remind_out', 1]]) {
     db.exec(`ALTER TABLE employees ADD COLUMN ${col} INTEGER NOT NULL DEFAULT ${def}`);
   }
 }
+
+// Locais onde cada funcionário pode picar (sem linhas = pode picar em todos)
+db.exec(`
+  CREATE TABLE IF NOT EXISTS employee_locations (
+    employee_id INTEGER NOT NULL REFERENCES employees(id),
+    location_id INTEGER NOT NULL REFERENCES locations(id),
+    PRIMARY KEY (employee_id, location_id)
+  );
+`);
