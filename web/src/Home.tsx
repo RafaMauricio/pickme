@@ -19,7 +19,7 @@ const TABS: { id: Tab; label: string; icon: Parameters<typeof Icon>[0]['name']; 
   { id: 'perfil', label: 'Perfil', icon: 'user' },
 ];
 const TITLES: Record<Tab, string> = {
-  inicio: 'Registo de ponto', historico: 'Histórico', funcionarios: 'Funcionários', horarios: 'Horários e ausências', locais: 'Locais de trabalho', perfil: 'O meu perfil',
+  inicio: 'Registo de ponto', historico: 'Histórico', funcionarios: 'Funcionários', horarios: 'Horários da equipa', locais: 'Locais de trabalho', perfil: 'O meu perfil',
 };
 
 export function Home({ employee, onLogout }: { employee: Employee; onLogout: () => void }) {
@@ -57,18 +57,18 @@ export function Home({ employee, onLogout }: { employee: Employee; onLogout: () 
           <strong>{tab === 'inicio' ? (isAdmin ? 'Painel' : 'Pickme') : TITLES[tab]}</strong>
           <button className="icon-btn light" title="Perfil" onClick={() => go('perfil')}><Icon name="user" /></button>
         </header>
-        <header className={`deskbar${isAdmin && tab === 'inicio' ? ' wide' : ''}`}>
+        <header className={`deskbar${isAdmin && (tab === 'inicio' || tab === 'horarios') ? ' wide' : ''}`}>
           <h1>{isAdmin && tab === 'inicio' ? 'Painel' : TITLES[tab]}</h1>
           {isAdmin && tab === 'inicio' && <p className="muted">Olá, {employee.name.split(' ')[0]}. Aqui tem o resumo de hoje.</p>}
         </header>
 
-        <main className={`content${isAdmin && tab === 'inicio' ? ' wide' : ''}`}>
+        <main className={`content${isAdmin && (tab === 'inicio' || tab === 'horarios') ? ' wide' : ''}`}>
           {tab === 'inicio' && (isAdmin
             ? <AdminDashboard me={employee} onShowHistory={() => go('historico')} onOpenEmployee={(id) => go('historico', id)} onShowBackups={() => go('perfil')} onShowSchedules={() => go('horarios')} />
             : <PunchHome employee={employee} onShowHistory={() => go('historico')} />)}
           {tab === 'historico' && <History key={historyFor ?? 'x'} me={employee} initialEmployeeId={historyFor} />}
           {tab === 'funcionarios' && <EmployeesAdmin me={employee} />}
-          {tab === 'horarios' && <SchedulesAdmin />}
+          {tab === 'horarios' && <SchedulesAdmin onOpenEmployee={(id) => go('historico', id)} />}
           {tab === 'locais' && <LocationsAdmin />}
           {tab === 'perfil' && <Profile employee={employee} onLogout={onLogout} />}
         </main>

@@ -120,6 +120,10 @@ export function planFor(employeeId, fromStr, toStr) {
       date, kind,
       label: a ? (a.note && a.employee_id == null ? a.note : ABSENCE_LABELS[a.type]) : kind === 'folga' ? 'Folga' : kind === 'trabalho' ? `${s.start}–${s.end}` : '',
       note: a?.note ?? null,
+      start: kind === 'trabalho' ? s.start : null, end: kind === 'trabalho' ? s.end : null,
+      expectedMin: kind === 'trabalho' ? expectedOf(s) : 0,
+      absenceId: a?.id ?? null, absenceEveryone: a ? a.employee_id == null : false,
+      absenceFrom: a?.date_from ?? null, absenceTo: a?.date_to ?? null,
     });
   }
   return out;
@@ -194,6 +198,54 @@ router.use(['/schedules', '/absences'], requireAuth, adminOnly);
 
 const getSchedule = (id) => db.prepare('SELECT * FROM schedules WHERE id = ?').get(id);
 const cleanName = (v) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, 60) : null);
+
+// Mapa mensal da equipa: plano de cada dia (horário/folga/ausência) + o que aconteceu (horas, faltas, atrasos)
+router.get('/schedules/map', (req, res) => {
+  const m = /^(\d{4})-(\d{2})$/.exec(req.query.month || '');
+  if (!m || +m[2] < 1 || +m[2] > 12) return res.status(400).json({ error: 'Mês inválido (AAAA-MM)' });
+  const first = new Date(+m[1], +m[2] - 1, 1), last = new Date(+m[1], +m[2], 0);
+  const from = dayKey(first), to = dayKey(last), today = dayKey(new Date());
+  const employees = db.prepare(`SELECT e.id, e.name, e.employee_number, e.active, s.name AS schedule_name, s.id AS schedule_id
+    FROM employees e LEFT JOIN schedules s ON s.id = e.schedule_id ORDER BY s.name IS NULL, s.name COLLATE NOCASE, e.name COLLATE NOCASE`).all();
+  const holidays = db.prepare(`SELECT date_from, date_to, note FROM absences WHERE employee_id IS NULL AND date_to >= ? AND date_from <= ?`).all(from, to);
+
+  const rows = [];
+  for (const e of employees) {
+    const { days } = computeCalendar(e.id, from, to);
+    if (!e.active && !days.some((d) => d.punches.length)) continue;
+    const byDate = new Map(days.map((d) => [d.date, d]));
+    const plan = planFor(e.id, from, to);
+    const cells = plan.map((p) => {
+      const d = byDate.get(p.date);
+      return {
+        date: p.date, kind: p.kind, label: p.label, note: p.note, start: p.start, end: p.end,
+        absenceId: p.absenceId, absenceEveryone: p.absenceEveryone, absenceFrom: p.absenceFrom, absenceTo: p.absenceTo,
+        workedMin: d?.workedMin ?? 0, hasPunches: !!d?.punches.length, firstIn: d?.firstIn ?? null, lastOut: d?.lastOut ?? null,
+        absent: !!d?.absent, lateMin: d?.lateMin ?? 0, incomplete: !!d?.incomplete, ongoing: !!d?.ongoing,
+      };
+    });
+    const t = calendarTotals(days, today);
+    rows.push({
+      employee: { id: e.id, name: e.name, employeeNumber: e.employee_number, active: !!e.active, scheduleId: e.schedule_id, scheduleName: e.schedule_name },
+      cells,
+      totals: {
+        plannedMin: plan.reduce((s, p) => s + p.expectedMin, 0),
+        workedMin: t.workedMin, balanceMin: t.balanceMin, lateCount: t.lateCount, absentDays: t.absentDays,
+        folgas: plan.filter((p) => p.kind === 'folga').length,
+        ferias: plan.filter((p) => p.kind === 'ferias').length,
+        baixa: plan.filter((p) => p.kind === 'baixa').length,
+        workDays: plan.filter((p) => p.kind === 'trabalho').length,
+      },
+    });
+  }
+  const dates = [];
+  for (let d = first; d <= last; d = addDays(d, 1)) {
+    const k = dayKey(d);
+    const h = holidays.find((x) => x.date_from <= k && x.date_to >= k);
+    dates.push({ date: k, weekday: d.getDay(), holiday: h ? h.note || 'Feriado' : null, working: rows.filter((r) => r.cells.find((c) => c.date === k)?.kind === 'trabalho').length });
+  }
+  res.json({ month: `${m[1]}-${m[2]}`, today, dates, rows, toleranceMin: LATE_TOLERANCE_MIN });
+});
 
 router.get('/schedules', (_req, res) => {
   const rows = db.prepare(`SELECT s.*, (SELECT COUNT(*) FROM employees e WHERE e.schedule_id = s.id AND e.active = 1) AS employees

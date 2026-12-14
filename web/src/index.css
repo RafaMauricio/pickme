@@ -474,3 +474,77 @@ button.small-btn { padding: 8px 12px; font-size: 14px; }
   .cal-day { padding: 5px 2px 5px 4px; }
   .cal-t { font-size: 9.5px; letter-spacing: -0.3px; text-overflow: clip; }
 }
+
+/* ---- Mapa mensal da equipa ---- */
+.map-switch { align-self: flex-start; }
+.map-title { min-width: 170px; }
+.map-filters { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+.map-wrap { overflow-x: auto; border: 1px solid #e6e8f0; border-radius: 12px; -webkit-overflow-scrolling: touch; }
+.map { border-collapse: separate; border-spacing: 0; font-size: 13px; width: max-content; min-width: 100%; }
+.map th, .map td { padding: 0; text-align: center; border-bottom: 1px solid #eef0f5; }
+.map thead th { position: sticky; top: 0; background: #fff; z-index: 2; font-weight: 600; font-size: 12px; color: var(--text); padding: 6px 0; }
+.map-d { width: 40px; min-width: 40px; line-height: 1.2; }
+.map-d span { display: block; font-size: 10px; font-weight: 500; color: var(--muted); }
+.map-d.we { background: #f6f7fb !important; }
+.map-d.hol { color: var(--brand); }
+.map-d.today { box-shadow: inset 0 -3px 0 var(--brand); color: var(--brand); }
+.map .map-name {
+  position: sticky; left: 0; z-index: 1; background: #fff; text-align: left; padding: 0 12px; min-width: 150px; max-width: 190px;
+  border-right: 1px solid #e6e8f0; font-weight: 500;
+}
+.map thead .map-name { z-index: 3; color: var(--muted); font-weight: 500; }
+.map-emp { background: none; color: var(--text); padding: 8px 0; font: inherit; font-weight: 600; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 170px; }
+.map-emp:hover { color: var(--brand); text-decoration: underline; }
+.map-group td { background: #f6f7fb; }
+.map-group .map-name { background: #f6f7fb; font-size: 11px; text-transform: uppercase; letter-spacing: .4px; color: var(--muted); padding: 5px 12px; font-weight: 600; }
+.map-c { padding: 2px 1px !important; }
+.map-c button {
+  position: relative; width: 38px; height: 34px; padding: 0; border-radius: 7px; font-size: 11px; font-weight: 600; letter-spacing: -0.3px;
+  background: inherit; color: inherit; border: 1px solid transparent; font-variant-numeric: tabular-nums;
+}
+.map-c.k-trabalho button { background: #fff; border-color: #e6e8f0; color: #4b5064; }
+.map-c.k-sem button { background: #f6f7fb; color: #b0b5c3; }
+.map-c.k-folga button { background: #e3f5e9; color: #13703a; }
+.map-c.k-ferias button { background: #f0e9fd; color: #6b3fb8; }
+.map-c.k-feriado button { background: #eaf0ff; color: var(--brand); }
+.map-c.k-baixa button { background: #fdecec; color: #b42318; }
+.map-c.k-falta_justificada button, .map-c.k-outro button { background: #fff4e0; color: #b26a00; }
+.map-c { background: transparent !important; border-color: #eef0f5; }
+.map-c.falta button { border: 2px solid #e5383b; color: #b42318; }
+.map-c.today button { box-shadow: 0 0 0 2px var(--brand); }
+.map-c.sel button { box-shadow: 0 0 0 2px #1f2333; }
+.map-c.future button { opacity: .55; }
+.map-c button:hover { filter: brightness(0.95); }
+.map-dot { position: absolute; top: 3px; right: 3px; width: 6px; height: 6px; border-radius: 50%; }
+.map-dot.late { background: #d97706; }
+.map-dot.inc { background: #e5383b; top: auto; bottom: 3px; }
+.map-tot { padding: 0 10px !important; white-space: nowrap; font-variant-numeric: tabular-nums; font-size: 13px; }
+.map thead .map-tot { color: var(--muted); font-weight: 500; }
+.map td.map-tot:first-of-type, .map th.map-tot:first-of-type { border-left: 1px solid #e6e8f0; }
+.map tfoot th, .map tfoot td { border-bottom: 0; background: #fafbfd; font-size: 12px; padding: 6px 0; }
+.map-count { color: var(--text); font-weight: 600; }
+.map-count.zero { color: #c3c7d2; font-weight: 400; }
+.map-panel { margin: 12px 0 0; }
+.map-actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
+.map-actions button { padding: 10px; font-size: 14px; }
+.k-btn-folga { background: #e3f5e9 !important; color: #13703a !important; }
+.k-btn-ferias { background: #f0e9fd !important; color: #6b3fb8 !important; }
+.k-btn-baixa { background: #fdecec !important; color: #b42318 !important; }
+.k-btn-falta_justificada { background: #fff4e0 !important; color: #b26a00 !important; }
+.map-until { display: flex; align-items: center; gap: 8px; flex-direction: row; font-weight: 400; color: var(--muted); }
+.map-until input { padding: 6px 8px; width: auto; }
+.badge.k-badge-trabalho { background: #eef0f5; color: #4b5064; }
+.badge.k-badge-sem { background: #f6f7fb; color: var(--muted); }
+.map-legend .sw { width: auto; min-width: 22px; height: 18px; font-style: normal; font-size: 10px; font-weight: 700; display: inline-grid; place-items: center; padding: 0 3px; }
+.map-legend .sw.falta { color: #b42318; }
+.map-legend .sw.k-trabalho { color: #4b5064; }
+@media (max-width: 860px) {
+  .map .map-name { min-width: 104px; max-width: 120px; padding: 0 8px; }
+  .map-emp { max-width: 104px; font-size: 12px; }
+  .map-d { width: 34px; min-width: 34px; }
+  .map-c button { width: 32px; height: 32px; font-size: 10px; }
+}
+.map-c button { white-space: nowrap; width: 36px; }
+.map-d { width: 38px; min-width: 38px; }
+.map-c.falta button { letter-spacing: -0.5px; }
+@media (max-width: 860px) { .map-c button { width: 32px; font-size: 9.5px; } .map-d { width: 34px; min-width: 34px; } }

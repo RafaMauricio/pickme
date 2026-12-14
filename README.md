@@ -178,6 +178,10 @@ No separador **Horários** (admin):
 A app calcula por dia: **previsto**, **atraso** (entrada mais de `LATE_TOLERANCE_MIN` = 10 min depois da hora),
 **falta** (dia de trabalho sem picagens nem ausência), e **saldo** = trabalhado − previsto (só em dias terminados;
 trabalho em dias sem horário ou feriados conta todo como extra). O **banco de horas** é o saldo acumulado desde a data "desde".
+No separador **Horários → Mapa mensal**, o admin vê a escala do mês de toda a equipa (uma linha por funcionário, agrupada por horário):
+cores por tipo de dia, vista "Horário" ou "Horas feitas", totais do mês (previsto, feito, saldo, folgas, férias, faltas, atrasos),
+quantas pessoas trabalham em cada dia, e clicar num dia permite marcar folga, férias, baixa ou falta justificada.
+
 No **Histórico** há um **calendário** com uma cor por tipo de dia (trabalho, folga, férias, feriado, baixa) e faltas e atrasos assinalados.
 Aparece no histórico, no ecrã de picagem, nos alertas do painel e no Excel (colunas Horário, Previsto, Saldo, Atrasos, Faltas).
 

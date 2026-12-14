@@ -228,7 +228,24 @@ export const ABSENCE_TYPES: Record<AbsenceType, string> = {
   feriado: 'Feriado', ferias: 'Férias', folga: 'Folga', baixa: 'Baixa médica', falta_justificada: 'Falta justificada', outro: 'Outro',
 };
 
+export type MapCell = {
+  date: string; kind: PlanKind; label: string; note: string | null; start: string | null; end: string | null;
+  absenceId: number | null; absenceEveryone: boolean; absenceFrom: string | null; absenceTo: string | null;
+  workedMin: number; hasPunches: boolean; firstIn: string | null; lastOut: string | null;
+  absent: boolean; lateMin: number; incomplete: boolean; ongoing: boolean;
+};
+export type TeamMap = {
+  month: string; today: string; toleranceMin: number;
+  dates: { date: string; weekday: number; holiday: string | null; working: number }[];
+  rows: {
+    employee: { id: number; name: string; employeeNumber: string; active: boolean; scheduleId: number | null; scheduleName: string | null };
+    cells: MapCell[];
+    totals: { plannedMin: number; workedMin: number; balanceMin: number; lateCount: number; absentDays: number; folgas: number; ferias: number; baixa: number; workDays: number };
+  }[];
+};
+
 export const schedulesApi = {
+  map: (month: string) => request<TeamMap>(`/schedules/map?month=${month}`),
   list: () => request<{ schedules: Schedule[]; toleranceMin: number }>('/schedules'),
   create: (s: Pick<Schedule, 'name' | 'days'>) => request<{ schedule: Schedule }>('/schedules', { method: 'POST', body: JSON.stringify(s) }),
   update: (id: number, s: Pick<Schedule, 'name' | 'days'>) => request<{ schedule: Schedule }>(`/schedules/${id}`, { method: 'PUT', body: JSON.stringify(s) }),

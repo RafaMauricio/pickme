@@ -4,6 +4,7 @@ import {
   type Absence, type AbsenceType, type Employee, type Schedule, type ScheduleDay,
 } from './api';
 import { fmtMin } from './History';
+import { TeamMap } from './TeamMap';
 
 // Segunda primeiro (como num calendário português); chaves 0 = domingo
 const WEEK: { key: keyof Schedule['days']; short: string; long: string }[] = [
@@ -30,7 +31,20 @@ export function describeSchedule(days: Schedule['days']) {
   return groups.map((g) => `${g.from === g.to ? g.from : `${g.from}–${g.to}`} ${g.label}`).join(' · ') || 'Sem dias';
 }
 
-export function SchedulesAdmin() {
+export function SchedulesAdmin({ onOpenEmployee }: { onOpenEmployee: (id: number) => void }) {
+  const [part, setPart] = useState<'mapa' | 'config'>('mapa');
+  return (
+    <>
+      <div className="segmented map-switch">
+        <button className={part === 'mapa' ? 'active' : ''} onClick={() => setPart('mapa')}>Mapa mensal</button>
+        <button className={part === 'config' ? 'active' : ''} onClick={() => setPart('config')}>Configurar</button>
+      </div>
+      {part === 'mapa' ? <TeamMap onOpenEmployee={onOpenEmployee} /> : <SchedulesConfig />}
+    </>
+  );
+}
+
+function SchedulesConfig() {
   const [schedules, setSchedules] = useState<Schedule[]>([]);
   const [tolerance, setTolerance] = useState(10);
   const [employees, setEmployees] = useState<Employee[]>([]);
