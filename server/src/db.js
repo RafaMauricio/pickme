@@ -23,3 +23,29 @@ db.exec(`
     last_login_at   TEXT
   );
 `);
+
+db.exec(`
+  CREATE TABLE IF NOT EXISTS locations (
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    name       TEXT    NOT NULL,
+    latitude   REAL    NOT NULL,
+    longitude  REAL    NOT NULL,
+    radius_m   INTEGER NOT NULL DEFAULT 150,
+    active     INTEGER NOT NULL DEFAULT 1,
+    created_at TEXT    NOT NULL DEFAULT (datetime('now'))
+  );
+
+  CREATE TABLE IF NOT EXISTS punches (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    employee_id INTEGER NOT NULL REFERENCES employees(id),
+    type        TEXT    NOT NULL CHECK (type IN ('in', 'break_start', 'break_end', 'out')),
+    created_at  TEXT    NOT NULL,              -- hora do servidor (ISO, UTC)
+    latitude    REAL    NOT NULL,
+    longitude   REAL    NOT NULL,
+    accuracy_m  REAL,
+    location_id INTEGER NOT NULL REFERENCES locations(id),
+    distance_m  REAL    NOT NULL,
+    source      TEXT    NOT NULL CHECK (source IN ('web', 'mobile'))
+  );
+  CREATE INDEX IF NOT EXISTS punches_employee_time ON punches(employee_id, created_at);
+`);

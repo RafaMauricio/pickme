@@ -27,6 +27,30 @@ Monorepo com três partes:
 | POST   | `/auth/change-password` | `{ currentPassword, newPassword }`          |
 | POST   | `/employees`            | (admin) `{ employeeNumber, name, email?, password, role? }` |
 
+## Fase 2 — Picagem com validação por GPS ✅
+
+- Botões de **Entrada, Início/Fim de pausa e Saída** (só aparecem os que fazem sentido no estado atual)
+- A hora registada é **sempre a do servidor**, não a do telemóvel
+- O servidor valida cada picagem:
+  - a posição tem de estar **dentro do raio** de um local de trabalho ativo (mais próximo)
+  - a precisão do GPS tem de ser ≤ `MAX_GPS_ACCURACY_M` (100 m por omissão)
+  - rejeita localizações **simuladas** (apps de GPS falso, deteção do Android/iOS via `mocked`)
+  - rejeita sequências inválidas (ex.: duas entradas seguidas)
+- Guarda coordenadas, precisão, distância ao local e origem (web/telemóvel) de cada picagem
+- **Back-office (admin, na web):** criar/remover locais de trabalho, com botão "Usar a minha localização"
+
+| Método | Rota               | Descrição |
+|--------|--------------------|-----------|
+| GET    | `/punches/today`   | Estado atual, ações permitidas e registos de hoje |
+| POST   | `/punches`         | `{ type, latitude, longitude, accuracy, mocked?, source }` |
+| GET    | `/locations`       | Locais de trabalho ativos |
+| POST   | `/locations`       | (admin) `{ name, latitude, longitude, radiusM }` |
+| DELETE | `/locations/:id`   | (admin) desativa um local |
+
+> ⚠️ O GPS do browser só funciona em **HTTPS** (ou `localhost`). Em produção a web tem de ser servida por HTTPS.
+>
+> ⚠️ Nenhuma validação por GPS é 100% à prova de fraude (um telemóvel com root/jailbreak pode esconder o GPS falso). A app de telemóvel é mais fiável do que a web.
+
 ## Como correr
 
 ### 1. API
@@ -57,7 +81,5 @@ npx expo start            # leia o QR code com a app Expo Go
 No telemóvel, `localhost` não aponta para o computador — use o IP da rede local (ex.: `http://192.168.1.50:4000`).
 
 ## Próximas fases
-- Picagem de entrada/saída (e pausas), com hora do servidor
-- Geolocalização / QR code no local de trabalho para validar a picagem
 - Histórico e totais de horas por funcionário
 - Back-office de admin (gestão de funcionários, correções, exportação)

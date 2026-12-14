@@ -1,10 +1,11 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { StatusBar } from 'expo-status-bar';
 import {
   ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView,
   StyleSheet, Text, TextInput, View, type TextInputProps,
 } from 'react-native';
-import { api, tokenStore, type Employee } from './src/api';
+import { api, punchesApi, PUNCH_BUTTONS, tokenStore, type Employee, type Punch, type PunchType } from './src/api';
+import { getGpsReading } from './src/location';
 
 const BRAND = '#4f46e5';
 
@@ -154,13 +155,80 @@ function ChangePassword({ onDone, onCancel }: { onDone: () => void; onCancel: ()
   );
 }
 
+const STATE_TEXT: Record<string, string> = {
+  none: 'Ainda não registou entrada', out: 'Fora de serviço',
+  in: 'Em serviço', break_end: 'Em serviço', break_start: 'Em pausa',
+};
+const STATE_COLOR: Record<string, string> = { in: '#1b873f', break_end: '#1b873f', break_start: '#b26a00' };
+const hhmm = (iso: string) => new Date(iso).toLocaleTimeString('pt-PT', { hour: '2-digit', minute: '2-digit' });
+
 function Home({ employee, onLogout }: { employee: Employee; onLogout: () => void }) {
+  const [state, setState] = useState('none');
+  const [allowed, setAllowed] = useState<PunchType[]>([]);
+  const [punches, setPunches] = useState<Punch[]>([]);
+  const [busy, setBusy] = useState<PunchType | null>(null);
+  const [message, setMessage] = useState<{ kind: 'error' | 'ok'; text: string } | null>(null);
+
+  const load = useCallback(async () => {
+    const r = await punchesApi.today();
+    setState(r.state);
+    setAllowed(r.allowed);
+    setPunches(r.punches);
+  }, []);
+
+  useEffect(() => {
+    load().catch((e) => setMessage({ kind: 'error', text: e.message }));
+  }, [load]);
+
+  async function punch(type: PunchType) {
+    setBusy(type);
+    setMessage(null);
+    try {
+      const gps = await getGpsReading();
+      const { punch } = await punchesApi.punch(type, gps);
+      const done = type.startsWith('break') ? 'registado' : 'registada';
+      setMessage({ kind: 'ok', text: `${punch.label} ${done} às ${hhmm(punch.at)} em ${punch.locationName}` });
+      await load();
+    } catch (e) {
+      setMessage({ kind: 'error', text: (e as Error).message });
+    } finally {
+      setBusy(null);
+    }
+  }
+
   return (
-    <View style={styles.card}>
-      <Brand />
-      <Text style={styles.text}>Olá, <Text style={{ fontWeight: '700' }}>{employee.name}</Text></Text>
-      <Text style={styles.muted}>Nº {employee.employeeNumber}{employee.role === 'admin' ? ' · Administrador' : ''}</Text>
-      <Text style={styles.muted}>(A picagem de ponto vem a seguir.)</Text>
+    <View style={{ gap: 16 }}>
+      <View style={styles.card}>
+        <Text style={styles.muted}>Olá, {employee.name} · Nº {employee.employeeNumber}</Text>
+        <Text style={[styles.state, { color: STATE_COLOR[state] ?? '#1f2333' }]}>{STATE_TEXT[state]}</Text>
+        {allowed.map((t) => (
+          <Pressable key={t} disabled={!!busy} onPress={() => punch(t)}
+            style={({ pressed }) => [styles.punchButton,
+              t === 'out' && { backgroundColor: '#d93f3f' },
+              t.startsWith('break') && { backgroundColor: '#eef0ff' },
+              (pressed || !!busy) && { opacity: 0.6 }]}>
+            {busy === t
+              ? <ActivityIndicator color={t.startsWith('break') ? BRAND : '#fff'} />
+              : <Text style={[styles.punchText, t.startsWith('break') && { color: BRAND }]}>{PUNCH_BUTTONS[t]}</Text>}
+          </Pressable>
+        ))}
+        {message && <Text style={message.kind === 'error' ? styles.error : styles.success}>{message.text}</Text>}
+        <Text style={[styles.muted, { fontSize: 13 }]}>📍 A picagem só é aceite dentro de um local de trabalho.</Text>
+      </View>
+
+      <View style={styles.card}>
+        <Text style={styles.sectionTitle}>Registos de hoje</Text>
+        {punches.length === 0 && <Text style={styles.muted}>Sem registos.</Text>}
+        {punches.map((p) => (
+          <View key={p.id} style={styles.row}>
+            <Text style={styles.rowTime}>{hhmm(p.at)}</Text>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.text}>{p.label}</Text>
+              <Text style={[styles.muted, { fontSize: 13 }]}>{p.locationName} · {p.distanceM} m</Text>
+            </View>
+          </View>
+        ))}
+      </View>
       <Button title="Terminar sessão" onPress={onLogout} variant="link" />
     </View>
   );
@@ -185,5 +253,12 @@ const styles = StyleSheet.create({
   buttonText: { color: '#fff', fontWeight: '600', fontSize: 16 },
   linkButton: { paddingVertical: 10, alignItems: 'center' },
   linkText: { color: BRAND, fontWeight: '600', fontSize: 16 },
+  state: { fontSize: 26, fontWeight: '700' },
+  punchButton: { backgroundColor: BRAND, borderRadius: 12, paddingVertical: 20, alignItems: 'center' },
+  punchText: { color: '#fff', fontWeight: '700', fontSize: 18 },
+  sectionTitle: { fontSize: 18, fontWeight: '700', color: '#1f2333' },
+  row: { flexDirection: 'row', gap: 12, alignItems: 'center', paddingVertical: 6 },
+  rowTime: { fontSize: 16, fontWeight: '700', width: 52, color: '#1f2333', fontVariant: ['tabular-nums'] },
+  success: { color: '#1b6b35', backgroundColor: '#e7f6ec', padding: 10, borderRadius: 8, fontSize: 14, overflow: 'hidden' },
   error: { color: '#c62828', backgroundColor: '#fdecec', padding: 10, borderRadius: 8, fontSize: 14, overflow: 'hidden' },
 });

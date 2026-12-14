@@ -34,3 +34,32 @@ button {
 button:disabled { opacity: 0.6; cursor: default; }
 button.link { background: none; color: var(--brand); }
 .error { color: #c62828; background: #fdecec; padding: 10px 12px; border-radius: 8px; margin: 0; font-size: 14px; }
+
+/* ---- Área autenticada ---- */
+.page { min-height: 100vh; }
+.topbar { display: flex; justify-content: space-between; align-items: center; padding: 12px 24px; background: #fff; border-bottom: 1px solid #e6e8f0; gap: 12px; flex-wrap: wrap; }
+.topbar-brand { display: flex; align-items: center; gap: 10px; font-size: 18px; }
+.topbar-user { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 14px; }
+.topbar-user button { padding: 6px 10px; }
+.logo.small { width: 32px; height: 32px; font-size: 18px; border-radius: 9px; margin: 0; }
+.content { max-width: 640px; margin: 0 auto; padding: 24px 16px; display: flex; flex-direction: column; gap: 20px; }
+.content .card { max-width: none; }
+.card h2, .card h3 { margin: 0; }
+.muted.small, .small { font-size: 13px; }
+.state { font-size: 26px; }
+.state-in, .state-break_end { color: #1b873f; }
+.state-break_start { color: #b26a00; }
+.actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; }
+.actions button { padding: 18px; font-size: 17px; }
+button.secondary { background: #eef0ff; color: var(--brand); }
+button.danger { background: #d93f3f; }
+.success { color: #1b6b35; background: #e7f6ec; padding: 10px 12px; border-radius: 8px; margin: 0; font-size: 14px; }
+.list { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; }
+.list li { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid #eef0f5; flex-wrap: wrap; }
+.list li:last-child { border-bottom: 0; }
+.list .time { font-variant-numeric: tabular-nums; font-weight: 600; min-width: 48px; }
+.list li .muted { margin-left: auto; }
+.list a { color: inherit; }
+.badge { font-size: 12px; background: #eef0ff; color: var(--brand); padding: 2px 8px; border-radius: 999px; vertical-align: middle; }
+.grid-form { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; align-items: end; }
+.span-2 { grid-column: span 2; }

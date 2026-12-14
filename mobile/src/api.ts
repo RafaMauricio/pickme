@@ -53,3 +53,20 @@ export const api = {
       body: JSON.stringify({ currentPassword, newPassword }),
     }),
 };
+
+export type PunchType = 'in' | 'break_start' | 'break_end' | 'out';
+export type Punch = { id: number; type: PunchType; label: string; at: string; locationName: string; distanceM: number; source: 'web' | 'mobile' };
+export type GpsReading = { latitude: number; longitude: number; accuracy: number | null; mocked?: boolean };
+
+export const PUNCH_BUTTONS: Record<PunchType, string> = {
+  in: 'Registar entrada',
+  break_start: 'Iniciar pausa',
+  break_end: 'Terminar pausa',
+  out: 'Registar saída',
+};
+
+export const punchesApi = {
+  today: () => request<{ state: PunchType | 'none'; allowed: PunchType[]; punches: Punch[] }>('/punches/today'),
+  punch: (type: PunchType, gps: GpsReading) =>
+    request<{ punch: Punch }>('/punches', { method: 'POST', body: JSON.stringify({ type, ...gps, source: 'mobile' }) }),
+};

@@ -1,9 +1,10 @@
 import express from 'express';
 import cors from 'cors';
 import bcrypt from 'bcryptjs';
-import rateLimit from 'express-rate-limit';
+import { rateLimit } from 'express-rate-limit';
 import { db } from './db.js';
 import { signToken, requireAuth } from './auth.js';
+import { router as punchesRouter } from './punches.js';
 
 const app = express();
 app.use(cors());
@@ -88,6 +89,8 @@ app.post('/employees', requireAuth, (req, res) => {
     throw e;
   }
 });
+
+app.use(punchesRouter);
 
 const PORT = Number(process.env.PORT) || 4000;
 app.listen(PORT, '0.0.0.0', () => console.log(`Pickme API a correr em http://localhost:${PORT}`));

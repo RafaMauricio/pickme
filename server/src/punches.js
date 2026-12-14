@@ -1,0 +1,121 @@
+import { Router } from 'express';
+import { db } from './db.js';
+import { requireAuth } from './auth.js';
+import { distanceMeters, isLatitude, isLongitude } from './geo.js';
+
+// Precisão mínima exigida ao GPS (metros). Acima disto a posição é demasiado vaga.
+const MAX_ACCURACY_M = Number(process.env.MAX_GPS_ACCURACY_M) || 100;
+// Uma picagem com mais de 16h deixa de contar para o estado atual (ex.: esqueceu-se de picar a saída)
+const STATE_WINDOW_MS = 16 * 60 * 60 * 1000;
+
+export const PUNCH_LABELS = { in: 'Entrada', break_start: 'Início de pausa', break_end: 'Fim de pausa', out: 'Saída' };
+const NEXT_ALLOWED = {
+  none: ['in'],
+  in: ['break_start', 'out'],
+  break_start: ['break_end'],
+  break_end: ['break_start', 'out'],
+  out: ['in'],
+};
+
+const publicLocation = (l) => ({ id: l.id, name: l.name, latitude: l.latitude, longitude: l.longitude, radiusM: l.radius_m });
+const publicPunch = (p) => ({
+  id: p.id, type: p.type, label: PUNCH_LABELS[p.type], at: p.created_at,
+  locationName: p.location_name, distanceM: Math.round(p.distance_m), source: p.source,
+});
+
+function currentState(employeeId) {
+  const since = new Date(Date.now() - STATE_WINDOW_MS).toISOString();
+  const last = db
+    .prepare('SELECT type FROM punches WHERE employee_id = ? AND created_at >= ? ORDER BY created_at DESC, id DESC LIMIT 1')
+    .get(employeeId, since);
+  return last?.type ?? 'none';
+}
+
+function startOfToday() {
+  const d = new Date();
+  d.setHours(0, 0, 0, 0); // meia-noite no fuso do servidor (TZ)
+  return d.toISOString();
+}
+
+const fmtDistance = (m) => (m >= 1000 ? `${(m / 1000).toFixed(1).replace('.', ',')} km` : `${Math.round(m)} m`);
+
+export const router = Router();
+router.use(requireAuth);
+const requireAdmin = (req, res, next) =>
+  req.user.role === 'admin' ? next() : res.status(403).json({ error: 'Sem permissão' });
+
+// ---- Locais de trabalho ----
+router.get('/locations', (_req, res) => {
+  res.json({ locations: db.prepare('SELECT * FROM locations WHERE active = 1 ORDER BY name').all().map(publicLocation) });
+});
+
+router.post('/locations', requireAdmin, (req, res) => {
+  const { name, latitude, longitude, radiusM = 150 } = req.body || {};
+  if (!name?.trim() || !isLatitude(latitude) || !isLongitude(longitude)) {
+    return res.status(400).json({ error: 'Nome, latitude e longitude válidos são obrigatórios' });
+  }
+  const radius = Math.round(Number(radiusM));
+  if (!(radius >= 20 && radius <= 5000)) return res.status(400).json({ error: 'O raio deve estar entre 20 e 5000 metros' });
+  const r = db.prepare('INSERT INTO locations (name, latitude, longitude, radius_m) VALUES (?, ?, ?, ?)')
+    .run(name.trim(), latitude, longitude, radius);
+  res.status(201).json({ location: publicLocation(db.prepare('SELECT * FROM locations WHERE id = ?').get(r.lastInsertRowid)) });
+});
+
+router.delete('/locations/:id', requireAdmin, (req, res) => {
+  db.prepare('UPDATE locations SET active = 0 WHERE id = ?').run(Number(req.params.id));
+  res.json({ ok: true });
+});
+
+// ---- Picagens ----
+router.get('/punches/today', (req, res) => {
+  const punches = db.prepare(`
+    SELECT p.*, l.name AS location_name FROM punches p JOIN locations l ON l.id = p.location_id
+    WHERE p.employee_id = ? AND p.created_at >= ? ORDER BY p.created_at, p.id`).all(req.user.sub, startOfToday());
+  const state = currentState(req.user.sub);
+  res.json({ state, allowed: NEXT_ALLOWED[state], punches: punches.map(publicPunch) });
+});
+
+router.post('/punches', (req, res) => {
+  const { type, latitude, longitude, accuracy, mocked, source } = req.body || {};
+
+  if (!PUNCH_LABELS[type]) return res.status(400).json({ error: 'Tipo de picagem inválido' });
+  if (!isLatitude(latitude) || !isLongitude(longitude)) {
+    return res.status(400).json({ error: 'Localização em falta. Ative o GPS e dê permissão de localização.' });
+  }
+  if (mocked === true) {
+    return res.status(422).json({ error: 'Foi detetada uma localização simulada. Desative apps de GPS falso.' });
+  }
+  if (typeof accuracy !== 'number' || !(accuracy > 0) || accuracy > MAX_ACCURACY_M) {
+    return res.status(422).json({
+      error: `Sinal GPS pouco preciso${typeof accuracy === 'number' ? ` (±${Math.round(accuracy)} m)` : ''}. Vá para um local aberto e tente de novo.`,
+    });
+  }
+
+  const state = currentState(req.user.sub);
+  if (!NEXT_ALLOWED[state].includes(type)) {
+    return res.status(409).json({ error: `Não pode registar "${PUNCH_LABELS[type]}" agora.` });
+  }
+
+  // Encontrar o local de trabalho mais próximo
+  const locations = db.prepare('SELECT * FROM locations WHERE active = 1').all();
+  if (!locations.length) return res.status(422).json({ error: 'Ainda não há locais de trabalho configurados. Contacte o administrador.' });
+  const nearest = locations
+    .map((l) => ({ l, d: distanceMeters(latitude, longitude, l.latitude, l.longitude) }))
+    .sort((a, b) => a.d - b.d)[0];
+
+  if (nearest.d > nearest.l.radius_m) {
+    return res.status(422).json({
+      error: `Está fora do local de trabalho: a ${fmtDistance(nearest.d)} de "${nearest.l.name}" (máximo ${nearest.l.radius_m} m).`,
+    });
+  }
+
+  const r = db.prepare(`
+    INSERT INTO punches (employee_id, type, created_at, latitude, longitude, accuracy_m, location_id, distance_m, source)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(
+    req.user.sub, type, new Date().toISOString(), latitude, longitude, accuracy, nearest.l.id, nearest.d,
+    source === 'mobile' ? 'mobile' : 'web',
+  );
+  const punch = db.prepare('SELECT p.*, l.name AS location_name FROM punches p JOIN locations l ON l.id = p.location_id WHERE p.id = ?')
+    .get(r.lastInsertRowid);
+  res.status(201).json({ punch: publicPunch(punch) });
+});

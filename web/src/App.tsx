@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { api, tokenStore, type Employee } from './api';
+import { Home } from './Home';
 
 export default function App() {
   const [employee, setEmployee] = useState<Employee | null>(null);
@@ -109,20 +110,6 @@ function ChangePassword({ onDone, onCancel }: { onDone: () => void; onCancel: ()
         <button disabled={loading}>{loading ? 'A guardar…' : 'Guardar'}</button>
         <button type="button" className="link" onClick={onCancel}>Sair</button>
       </form>
-    </div>
-  );
-}
-
-function Home({ employee, onLogout }: { employee: Employee; onLogout: () => void }) {
-  return (
-    <div className="screen">
-      <div className="card">
-        <Brand />
-        <p>Olá, <strong>{employee.name}</strong></p>
-        <p className="muted">Nº {employee.employeeNumber}{employee.role === 'admin' ? ' · Administrador' : ''}</p>
-        <p className="muted">(A picagem de ponto vem a seguir.)</p>
-        <button type="button" className="link" onClick={onLogout}>Terminar sessão</button>
-      </div>
     </div>
   );
 }
