@@ -1,8 +1,8 @@
 import * as SecureStore from 'expo-secure-store';
 
-// No telemóvel, "localhost" é o próprio telemóvel: use o IP do computador na rede local
-// (ex.: EXPO_PUBLIC_API_URL=http://192.168.1.50:4000 no ficheiro .env)
-const API_URL = process.env.EXPO_PUBLIC_API_URL ?? 'http://localhost:4000';
+// Servidor de produção por omissão. Para desenvolvimento local, defina no .env:
+// EXPO_PUBLIC_API_URL=http://<IP-do-computador>:4000
+const API_URL = process.env.EXPO_PUBLIC_API_URL ?? 'https://pickme-2gfg.onrender.com';
 const TOKEN_KEY = 'pickme.token';
 
 export type Employee = {

@@ -3,4 +3,4 @@ node_modules
 dist
 server/data
 mobile/.expo
-*.png
+/*.png

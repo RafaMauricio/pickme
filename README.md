@@ -78,6 +78,20 @@ docker run -p 4000:4000 -v pickme-data:/data -e JWT_SECRET=... -e ADMIN_PASSWORD
 ```
 Depois, na app de telemóvel, defina `EXPO_PUBLIC_API_URL` com o endereço público.
 
+## Endereço de produção
+
+https://pickme-2gfg.onrender.com — a app web é **instalável no telemóvel** (Android: menu ⋮ → "Instalar app"; iPhone: Partilhar → "Adicionar ao ecrã principal").
+
+### App nativa (Android / iPhone)
+A app em `mobile/` já aponta para o servidor de produção. Para gerar o instalador:
+```bash
+cd mobile
+npm install
+npx eas-cli login              # conta gratuita em expo.dev
+npx eas-cli build -p android --profile preview   # gera um .apk para instalar diretamente
+```
+Para a Play Store / App Store use `--profile production` e `npx eas-cli submit` (requer conta Google Play, 25 USD uma vez, e/ou Apple Developer, 99 USD/ano).
+
 ## Como correr (desenvolvimento)
 
 ### 1. API

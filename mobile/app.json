@@ -4,22 +4,26 @@
     "slug": "pickme",
     "version": "1.0.0",
     "orientation": "portrait",
-    "icon": "./assets/icon.png",
+    "icon": "./assets/pickme-icon.png",
     "userInterfaceStyle": "light",
     "ios": {
       "supportsTablet": true,
       "infoPlist": {
         "NSLocationWhenInUseUsageDescription": "A Pickme usa a sua localização para confirmar que está no local de trabalho quando regista o ponto."
-      }
+      },
+      "bundleIdentifier": "com.rafamauricio.pickme"
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
-        "foregroundImage": "./assets/android-icon-foreground.png",
-        "backgroundImage": "./assets/android-icon-background.png",
-        "monochromeImage": "./assets/android-icon-monochrome.png"
+        "backgroundColor": "#4f46e5",
+        "foregroundImage": "./assets/pickme-foreground.png"
       },
-      "predictiveBackGestureEnabled": false
+      "predictiveBackGestureEnabled": false,
+      "package": "com.rafamauricio.pickme",
+      "permissions": [
+        "ACCESS_FINE_LOCATION",
+        "ACCESS_COARSE_LOCATION"
+      ]
     },
     "web": {
       "favicon": "./assets/favicon.png"
@@ -31,6 +35,9 @@
           "locationWhenInUsePermission": "A Pickme usa a sua localização para confirmar que está no local de trabalho quando regista o ponto."
         }
       ]
-    ]
+    ],
+    "splash": {
+      "backgroundColor": "#f4f5fb"
+    }
   }
 }
