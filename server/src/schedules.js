@@ -315,6 +315,9 @@ router.post('/absences', (req, res) => {
 router.delete('/absences/:id', (req, res) => {
   const r = db.prepare('DELETE FROM absences WHERE id = ?').run(Number(req.params.id));
   if (!r.changes) return res.status(404).json({ error: 'Ausência não encontrada' });
+  // Se veio de um pedido aprovado, o pedido passa a cancelado
+  db.prepare("UPDATE leave_requests SET status = 'cancelled', decided_by = ?, decided_at = ? WHERE absence_id = ? AND status = 'approved'")
+    .run(req.user.sub, new Date().toISOString(), Number(req.params.id));
   res.status(204).end();
 });
 

@@ -548,3 +548,42 @@ button.small-btn { padding: 8px 12px; font-size: 14px; }
 .map-d { width: 38px; min-width: 38px; }
 .map-c.falta button { letter-spacing: -0.5px; }
 @media (max-width: 860px) { .map-c button { width: 32px; font-size: 9.5px; } .map-d { width: 34px; min-width: 34px; } }
+
+/* ---- Férias ---- */
+.leave-balance { display: grid; grid-template-columns: 1.4fr 1fr 1fr 1fr; gap: 10px; }
+.leave-balance div { background: #f6f7fb; border-radius: 12px; padding: 12px 14px; display: flex; flex-direction: column; gap: 2px; }
+.leave-balance span { font-size: 13px; color: var(--muted); }
+.leave-balance strong { font-size: 22px; font-variant-numeric: tabular-nums; }
+.leave-balance .lb-main { background: #f0e9fd; }
+.leave-balance .lb-main strong { font-size: 30px; color: #6b3fb8; }
+.leave-balance .lb-main small { color: #6b3fb8; font-size: 12px; }
+.leave-bar { display: flex; height: 10px; border-radius: 999px; background: #eef0f5; overflow: hidden; gap: 2px; }
+.leave-bar i { display: block; height: 100%; }
+.lb-taken { background: #6b3fb8; }
+.lb-booked { background: #a98ae6; }
+.lb-pending { background: repeating-linear-gradient(45deg, #d6c8f5, #d6c8f5 4px, #ece4fb 4px, #ece4fb 8px); }
+.cal-legend .sw.lb-taken, .cal-legend .sw.lb-booked, .cal-legend .sw.lb-pending { border: 0; }
+.leave-item { gap: 10px; }
+.state-chip.st-pending { background: #fff4e0; color: #b26a00; }
+.state-chip.st-approved { background: #e3f5e9; color: #13703a; }
+.state-chip.st-rejected { background: #fdecec; color: #b42318; }
+.state-chip.st-cancelled { background: #eef0f5; color: #7a8094; }
+.leave-preview { margin: 0; padding: 10px 12px; border-radius: 10px; background: #f0e9fd; color: #4b2a8f; font-size: 14px; }
+.leave-preview.warn { background: #fff4e0; color: #8a5200; }
+.leave-cards { display: flex; flex-direction: column; gap: 4px; }
+.leave-card { gap: 8px; }
+.leave-card .badge { margin-left: 6px; }
+.leave-dates { margin-top: 4px; font-size: 15px; }
+.leave-overlaps { background: #fff8eb; border-radius: 10px; padding: 8px 12px; color: #8a5200; }
+.leave-overlaps ul { margin: 4px 0 0; padding-left: 18px; }
+.leave-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+button.approve { background: #16a34a; }
+.segmented .count { margin-left: 6px; font-size: 11px; padding: 1px 6px; }
+input.vac { width: 64px; }
+@media (max-width: 600px) {
+  .leave-balance { grid-template-columns: 1fr 1fr 1fr; }
+  .leave-balance .lb-main { grid-column: span 3; flex-direction: row; align-items: baseline; gap: 8px; }
+}
+.grid-form > * { min-width: 0; }
+.grid-form input { width: 100%; box-sizing: border-box; }
+.grid-form > .segmented { justify-self: start; }

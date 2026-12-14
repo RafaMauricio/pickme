@@ -194,6 +194,24 @@ Aparece no histórico, no ecrã de picagem, nos alertas do painel e no Excel (co
 | DELETE | `/absences/:id` | Apaga |
 | POST | `/absences/holidays` | `{ year }` junta os feriados nacionais |
 
+## Fase 10 — Pedidos de férias ✅
+- **Funcionário** → separador **Férias**: saldo do ano (direito, gozadas, marcadas, por aprovar, disponíveis), novo pedido de
+  férias ou folga com contagem de dias úteis (segundo o seu horário, sem feriados), lista de pedidos com o estado e a resposta.
+  Pode cancelar pedidos pendentes. Não deixa pedir dias passados, dias sobrepostos nem mais férias do que as disponíveis.
+- **Admin** → **Horários → Pedidos** (e alerta no painel): para cada pedido vê o saldo antes/depois e quem mais está ausente
+  nesses dias; aprova (cria a ausência, que aparece no mapa e no calendário) ou recusa, com resposta opcional.
+  Pedidos aprovados podem ser anulados.
+- Dias de férias por ano: 22 por omissão (`VACATION_DAYS`); por pessoa em **Horários → Configurar**.
+
+| Método | Rota | Descrição |
+|---|---|---|
+| GET | `/leave/me?year=` | Pedidos e saldo do próprio |
+| GET | `/leave/preview?from&to` | Dias úteis e conflitos de um período |
+| POST / DELETE | `/leave`, `/leave/:id` | Pedir / cancelar pedido pendente |
+| GET | `/leave?status=` | (admin) Pedidos |
+| POST | `/leave/:id/decide` | (admin) `{ approve, note }` |
+| POST | `/leave/:id/cancel` | (admin) Anular pedido aprovado |
+
 ## Endereço de produção
 
 https://pickme-2gfg.onrender.com — a app web é **instalável no telemóvel** (Android: menu ⋮ → "Instalar app"; iPhone: Partilhar → "Adicionar ao ecrã principal").
@@ -238,5 +256,4 @@ npx expo start            # leia o QR code com a app Expo Go
 No telemóvel, `localhost` não aponta para o computador — use o IP da rede local (ex.: `http://192.168.1.50:4000`).
 
 ## Próximas fases
-- Pedidos de férias pelo funcionário (com aprovação do admin)
 - Notificações (ex.: lembrete de saída)

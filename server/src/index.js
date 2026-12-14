@@ -13,6 +13,7 @@ import { router as dashboardRouter } from './dashboard.js';
 import { router as exportRouter } from './export.js';
 import { router as backupRouter, scheduleBackups } from './backup.js';
 import { router as schedulesRouter } from './schedules.js';
+import { router as leaveRouter } from './leave.js';
 
 const app = express();
 app.use(cors());
@@ -78,6 +79,7 @@ app.use(dashboardRouter);
 app.use(exportRouter);
 app.use(backupRouter);
 app.use(schedulesRouter);
+app.use(leaveRouter);
 
 serveWeb(app);
 ensureAdmin();

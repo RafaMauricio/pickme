@@ -5,6 +5,7 @@ import { requireAuth } from './auth.js';
 import { dayKey } from './reports.js';
 import { computeCalendar, LATE_TOLERANCE_MIN } from './schedules.js';
 import { backupStatus } from './backup.js';
+import { pendingLeaveCount } from './leave.js';
 
 const LONG_SHIFT_MIN = 10 * 60; // turno aberto há mais de 10h → provavelmente esqueceu-se da saída
 const INCIDENT_DAYS = 14;
@@ -96,7 +97,7 @@ router.get('/dashboard', requireAuth, (req, res) => {
     weekAverageMin: pastWorked.length ? Math.round(pastWorked.reduce((s, d) => s + d.workedMin, 0) / pastWorked.length) : 0,
     alerts: {
       incidents: incidents.slice(0, 20), longShifts, notPunched, late, absentDays: absentDays.slice(0, 20), away,
-      noSchedule, backup: backupStatus(),
+      noSchedule, backup: backupStatus(), pendingLeave: pendingLeaveCount(),
     },
     todayRows,
   });

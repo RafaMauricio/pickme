@@ -157,3 +157,26 @@ const empCols = db.prepare('PRAGMA table_info(employees)').all().map((c) => c.na
 if (!empCols.includes('schedule_id')) db.exec('ALTER TABLE employees ADD COLUMN schedule_id INTEGER REFERENCES schedules(id)');
 // A partir de que dia o horário conta (para não gerar faltas antes de o horário ter sido atribuído)
 if (!empCols.includes('schedule_from')) db.exec('ALTER TABLE employees ADD COLUMN schedule_from TEXT');
+
+// Pedidos de férias/folgas feitos pelos funcionários
+db.exec(`
+  CREATE TABLE IF NOT EXISTS leave_requests (
+    id            INTEGER PRIMARY KEY AUTOINCREMENT,
+    employee_id   INTEGER NOT NULL REFERENCES employees(id),
+    type          TEXT    NOT NULL CHECK (type IN ('ferias', 'folga')),
+    date_from     TEXT    NOT NULL,
+    date_to       TEXT    NOT NULL,
+    days          INTEGER NOT NULL,              -- dias úteis no momento do pedido
+    note          TEXT,
+    status        TEXT    NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'approved', 'rejected', 'cancelled')),
+    decided_by    INTEGER REFERENCES employees(id),
+    decided_at    TEXT,
+    decision_note TEXT,
+    absence_id    INTEGER,                       -- ausência criada ao aprovar
+    created_at    TEXT    NOT NULL DEFAULT (datetime('now'))
+  );
+  CREATE INDEX IF NOT EXISTS leave_requests_emp ON leave_requests(employee_id, date_from);
+`);
+if (!db.prepare('PRAGMA table_info(employees)').all().some((c) => c.name === 'vacation_days')) {
+  db.exec('ALTER TABLE employees ADD COLUMN vacation_days INTEGER'); // NULL = valor por omissão (22)
+}

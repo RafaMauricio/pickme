@@ -15,8 +15,8 @@ const STATUS = {
 } as const;
 const PAGE = 8;
 
-export function AdminDashboard({ me, onOpenEmployee, onShowHistory, onShowBackups, onShowSchedules }: {
-  me: Employee; onOpenEmployee: (id: number) => void; onShowHistory: () => void; onShowBackups: () => void; onShowSchedules: () => void;
+export function AdminDashboard({ me, onOpenEmployee, onShowHistory, onShowBackups, onShowSchedules, onShowLeave }: {
+  me: Employee; onOpenEmployee: (id: number) => void; onShowHistory: () => void; onShowBackups: () => void; onShowSchedules: () => void; onShowLeave: () => void;
 }) {
   const [data, setData] = useState<Dashboard | null>(null);
   const [error, setError] = useState('');
@@ -39,7 +39,7 @@ export function AdminDashboard({ me, onOpenEmployee, onShowHistory, onShowBackup
   const rows = data.todayRows.slice(page * PAGE, page * PAGE + PAGE);
   const backupAlert = a.backup.stale || a.backup.remoteFailed;
   const alertCount = [a.incidents, a.longShifts, a.notPunched, a.late, a.absentDays, a.away, a.noSchedule]
-    .filter((l) => l.length).length + (backupAlert ? 1 : 0);
+    .filter((l) => l.length).length + (backupAlert ? 1 : 0) + (a.pendingLeave ? 1 : 0);
   const punchedSub = data.holiday
     ? `Feriado: ${data.holiday}`
     : k.expectedToday
@@ -80,6 +80,15 @@ export function AdminDashboard({ me, onOpenEmployee, onShowHistory, onShowBackup
               <div>
                 <strong>{a.backup.remoteFailed ? 'Falhou a cópia externa' : 'Sem cópia de segurança recente'}</strong>
                 <button className="alert-link" onClick={onShowBackups}>Ver cópias de segurança</button>
+              </div>
+            </div>
+          )}
+          {a.pendingLeave > 0 && (
+            <div className="alert-item">
+              <span className="kpi-icon blue sm"><Icon name="calendar" size={18} /></span>
+              <div>
+                <strong>{a.pendingLeave} {a.pendingLeave === 1 ? 'pedido' : 'pedidos'} de férias por aprovar</strong>
+                <button className="alert-link" onClick={onShowLeave}>Ver pedidos</button>
               </div>
             </div>
           )}

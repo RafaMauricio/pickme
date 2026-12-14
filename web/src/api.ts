@@ -14,6 +14,7 @@ export type Employee = {
   scheduleId?: number | null;
   scheduleName?: string | null;
   scheduleFrom?: string | null;
+  vacationDays?: number | null;
 };
 
 export const tokenStore = {
@@ -104,7 +105,7 @@ export const employeesApi = {
   list: () => request<{ employees: Employee[] }>('/employees'),
   create: (e: NewEmployee) =>
     request<{ employee: Employee; temporaryPassword: string }>('/employees', { method: 'POST', body: JSON.stringify(e) }),
-  update: (id: number, patch: Partial<Pick<Employee, 'name' | 'email' | 'role' | 'active' | 'scheduleId' | 'scheduleFrom'>>) =>
+  update: (id: number, patch: Partial<Pick<Employee, 'name' | 'email' | 'role' | 'active' | 'scheduleId' | 'scheduleFrom' | 'vacationDays'>>) =>
     request<{ employee: Employee }>(`/employees/${id}`, { method: 'PATCH', body: JSON.stringify(patch) }),
   resetPassword: (id: number) =>
     request<{ temporaryPassword: string }>(`/employees/${id}/reset-password`, { method: 'POST' }),
@@ -171,6 +172,7 @@ export type Dashboard = {
     absentDays: { employee: Ref; date: string }[];
     away: { employee: Ref; type: AbsenceType; label: string }[];
     noSchedule: Ref[];
+    pendingLeave: number;
     backup: { lastAt: string | null; stale: boolean; remoteFailed: boolean; remoteConfigured: boolean };
   };
   todayRows: {
@@ -255,4 +257,28 @@ export const schedulesApi = {
     request<{ absence: Absence }>('/absences', { method: 'POST', body: JSON.stringify(a) }),
   removeAbsence: (id: number) => request<unknown>(`/absences/${id}`, { method: 'DELETE' }),
   addHolidays: (year: number) => request<{ added: number }>('/absences/holidays', { method: 'POST', body: JSON.stringify({ year }) }),
+};
+
+// ---------- Pedidos de férias ----------
+export type LeaveStatus = 'pending' | 'approved' | 'rejected' | 'cancelled';
+export type VacationBalance = { year: number; allowance: number; taken: number; booked: number; pending: number; available: number };
+export type LeaveRequest = {
+  id: number; type: 'ferias' | 'folga'; label: string; from: string; to: string; days: number; note: string | null;
+  status: LeaveStatus; statusLabel: string; createdAt: string; decidedAt: string | null; decisionNote: string | null; decidedBy: string | null;
+  employee?: { id: number; name: string; employeeNumber: string };
+  balance?: VacationBalance;
+  overlaps?: { name: string; label: string; from: string; to: string; pending: boolean }[];
+};
+export type MarkedAbsence = { id: number; type: AbsenceType; label: string; from: string; to: string; note: string | null };
+
+export const leaveApi = {
+  mine: (year: number) => request<{ requests: LeaveRequest[]; marked: MarkedAbsence[]; balance: VacationBalance }>(`/leave/me?year=${year}`),
+  preview: (from: string, to: string) => request<{ days: number; conflict: string | null }>(`/leave/preview?from=${from}&to=${to}`),
+  create: (r: { type: 'ferias' | 'folga'; from: string; to: string; note?: string }) =>
+    request<{ request: LeaveRequest }>('/leave', { method: 'POST', body: JSON.stringify(r) }),
+  cancelMine: (id: number) => request<unknown>(`/leave/${id}`, { method: 'DELETE' }),
+  list: (status?: LeaveStatus) => request<{ requests: LeaveRequest[]; pending: number }>(`/leave${status ? `?status=${status}` : ''}`),
+  decide: (id: number, approve: boolean, note?: string) =>
+    request<{ request: LeaveRequest }>(`/leave/${id}/decide`, { method: 'POST', body: JSON.stringify({ approve, note }) }),
+  cancel: (id: number) => request<unknown>(`/leave/${id}/cancel`, { method: 'POST' }),
 };

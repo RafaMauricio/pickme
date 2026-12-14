@@ -17,6 +17,7 @@ export const publicEmployee = (e) => ({
   scheduleId: e.schedule_id ?? null,
   scheduleName: e.schedule_name ?? null,
   scheduleFrom: e.schedule_from ?? null,
+  vacationDays: e.vacation_days ?? null,
 });
 
 // Palavra-passe temporária legível (sem caracteres ambíguos como 0/O, 1/l)
@@ -69,7 +70,7 @@ router.post('/employees', (req, res) => {
 router.patch('/employees/:id', (req, res) => {
   const emp = get(Number(req.params.id));
   if (!emp) return res.status(404).json({ error: 'Funcionário não encontrado' });
-  const { name, email, role, active, scheduleId, scheduleFrom } = req.body || {};
+  const { name, email, role, active, scheduleId, scheduleFrom, vacationDays } = req.body || {};
   const isSelf = emp.id === req.user.sub;
   if (isSelf && (active === false || role === 'employee')) {
     return res.status(400).json({ error: 'Não pode desativar nem retirar admin à sua própria conta' });
@@ -85,6 +86,13 @@ router.patch('/employees/:id', (req, res) => {
   } catch (e) {
     if (String(e.message).includes('UNIQUE')) return res.status(409).json({ error: 'Esse email já está em uso' });
     throw e;
+  }
+  // Dias de férias por ano (null = valor por omissão)
+  if (vacationDays !== undefined) {
+    if (vacationDays !== null && !(Number.isInteger(vacationDays) && vacationDays >= 0 && vacationDays <= 60)) {
+      return res.status(400).json({ error: 'Dias de férias inválidos (0 a 60)' });
+    }
+    db.prepare('UPDATE employees SET vacation_days = ? WHERE id = ?').run(vacationDays, emp.id);
   }
   // Horário: scheduleId null retira; scheduleFrom (YYYY-MM-DD) define desde quando conta (por omissão, hoje)
   if (scheduleId !== undefined || scheduleFrom !== undefined) {

@@ -5,6 +5,8 @@ import {
 } from './api';
 import { fmtMin } from './History';
 import { TeamMap } from './TeamMap';
+import { LeaveAdmin } from './Leave';
+import { leaveApi } from './api';
 
 // Segunda primeiro (como num calendário português); chaves 0 = domingo
 const WEEK: { key: keyof Schedule['days']; short: string; long: string }[] = [
@@ -31,15 +33,22 @@ export function describeSchedule(days: Schedule['days']) {
   return groups.map((g) => `${g.from === g.to ? g.from : `${g.from}–${g.to}`} ${g.label}`).join(' · ') || 'Sem dias';
 }
 
-export function SchedulesAdmin({ onOpenEmployee }: { onOpenEmployee: (id: number) => void }) {
-  const [part, setPart] = useState<'mapa' | 'config'>('mapa');
+export function SchedulesAdmin({ onOpenEmployee, initialPart = 'mapa' }: { onOpenEmployee: (id: number) => void; initialPart?: 'mapa' | 'pedidos' | 'config' }) {
+  const [part, setPart] = useState(initialPart);
+  const [pending, setPending] = useState(0);
+  useEffect(() => { leaveApi.list('pending').then((r) => setPending(r.pending)).catch(() => {}); }, []);
   return (
     <>
       <div className="segmented map-switch">
         <button className={part === 'mapa' ? 'active' : ''} onClick={() => setPart('mapa')}>Mapa mensal</button>
+        <button className={part === 'pedidos' ? 'active' : ''} onClick={() => setPart('pedidos')}>
+          Pedidos{pending > 0 && <span className="badge red-badge count">{pending}</span>}
+        </button>
         <button className={part === 'config' ? 'active' : ''} onClick={() => setPart('config')}>Configurar</button>
       </div>
-      {part === 'mapa' ? <TeamMap onOpenEmployee={onOpenEmployee} /> : <SchedulesConfig />}
+      {part === 'mapa' && <TeamMap onOpenEmployee={onOpenEmployee} />}
+      {part === 'pedidos' && <LeaveAdmin onCountChange={setPending} />}
+      {part === 'config' && <SchedulesConfig />}
     </>
   );
 }
@@ -175,7 +184,7 @@ function AssignSchedules({ employees, schedules, onChange }: { employees: Employ
   const [error, setError] = useState('');
   const [saved, setSaved] = useState<number | null>(null);
 
-  async function update(e: Employee, patch: { scheduleId?: number | null; scheduleFrom?: string }) {
+  async function update(e: Employee, patch: { scheduleId?: number | null; scheduleFrom?: string; vacationDays?: number | null }) {
     setError('');
     try {
       await employeesApi.update(e.id, patch);
@@ -191,7 +200,7 @@ function AssignSchedules({ employees, schedules, onChange }: { employees: Employ
   return (
     <section className="card">
       <div className="row-between">
-        <h3>Horário de cada funcionário</h3>
+        <h3>Horário e férias de cada funcionário</h3>
         {without > 0 && schedules.length > 0 && <span className="badge warn-badge">{without} sem horário</span>}
       </div>
       {schedules.length === 0 ? <p className="muted">Crie primeiro um horário.</p> : (
@@ -210,6 +219,13 @@ function AssignSchedules({ employees, schedules, onChange }: { employees: Employ
                     onChange={(ev) => ev.target.value && update(e, { scheduleFrom: ev.target.value })} />
                 </label>
               ) : <span className="since" />}
+              <label className="since small" title="Dias úteis de férias por ano">férias/ano
+                <input type="number" className="vac" min={0} max={60} placeholder="22" defaultValue={e.vacationDays ?? ''}
+                  onBlur={(ev) => {
+                    const v = ev.target.value === '' ? null : Number(ev.target.value);
+                    if (v !== (e.vacationDays ?? null)) update(e, { vacationDays: v });
+                  }} />
+              </label>
               <span className="saved small">{saved === e.id ? '✓ Guardado' : ''}</span>
             </li>
           ))}
@@ -218,6 +234,7 @@ function AssignSchedules({ employees, schedules, onChange }: { employees: Employ
       {error && <p className="error">{error}</p>}
       <p className="muted small">
         Atrasos, faltas e saldo de horas só contam a partir da data "desde". Sem horário, as horas são registadas mas não há previsto.
+        Férias/ano: dias úteis de férias a que cada pessoa tem direito (vazio = 22).
       </p>
     </section>
   );
