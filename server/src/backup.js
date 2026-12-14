@@ -13,9 +13,21 @@ const KEEP = Number(process.env.BACKUP_KEEP) || 14;
 const INTERVAL_MS = 24 * 60 * 60 * 1000;
 const NAME_RE = /^pickme-\d{4}-\d{2}-\d{2}_\d{4}(-manual)?\.db$/;
 
+// Endereço S3: aceita sem "https://" e com o nome do bucket no fim (como o Cloudflare o mostra)
+export function normalizeEndpoint(v) {
+  if (!v) return undefined;
+  const raw = /^https?:\/\//i.test(v) ? v : `https://${v}`;
+  try {
+    return new URL(raw).origin;
+  } catch {
+    throw new Error('BACKUP_S3_ENDPOINT inválido: deve ser https://<ID da conta>.r2.cloudflarestorage.com');
+  }
+}
+
 const s3Config = () => {
-  const { BACKUP_S3_BUCKET: bucket, BACKUP_S3_ENDPOINT: endpoint, BACKUP_S3_ACCESS_KEY_ID: accessKeyId,
-    BACKUP_S3_SECRET_ACCESS_KEY: secretAccessKey, BACKUP_S3_REGION: region = 'auto', BACKUP_S3_PREFIX: prefix = 'pickme/' } = process.env;
+  const env = (k) => (process.env[k] ?? '').trim() || undefined;
+  const bucket = env('BACKUP_S3_BUCKET'), accessKeyId = env('BACKUP_S3_ACCESS_KEY_ID'), secretAccessKey = env('BACKUP_S3_SECRET_ACCESS_KEY');
+  const region = env('BACKUP_S3_REGION') ?? 'auto', prefix = env('BACKUP_S3_PREFIX') ?? 'pickme/', endpoint = env('BACKUP_S3_ENDPOINT');
   return bucket && accessKeyId && secretAccessKey ? { bucket, endpoint, accessKeyId, secretAccessKey, region, prefix } : null;
 };
 
@@ -44,7 +56,7 @@ async function uploadRemote(file) {
   try {
     const { S3Client, PutObjectCommand } = await import('@aws-sdk/client-s3');
     const client = new S3Client({
-      region: cfg.region, endpoint: cfg.endpoint || undefined, forcePathStyle: !!cfg.endpoint,
+      region: cfg.region, endpoint: normalizeEndpoint(cfg.endpoint), forcePathStyle: !!cfg.endpoint,
       credentials: { accessKeyId: cfg.accessKeyId, secretAccessKey: cfg.secretAccessKey },
     });
     const name = file.split('/').pop();
