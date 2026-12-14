@@ -8,6 +8,7 @@ import { router as punchesRouter } from './punches.js';
 import { router as employeesRouter, publicEmployee, ensureAdmin } from './employees.js';
 import { serveWeb } from './static.js';
 import { router as reportsRouter } from './reports.js';
+import { router as correctionsRouter } from './corrections.js';
 
 const app = express();
 app.use(cors());
@@ -68,6 +69,7 @@ app.post('/auth/change-password', requireAuth, (req, res) => {
 app.use(employeesRouter);
 app.use(punchesRouter);
 app.use(reportsRouter);
+app.use(correctionsRouter);
 
 serveWeb(app);
 ensureAdmin();

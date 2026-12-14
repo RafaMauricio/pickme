@@ -73,3 +73,26 @@ test('período inválido é recusado', () => {
   assert.throws(() => computeDays(emp, '2026-11-10', '2026-11-01'), /Período inválido/);
   assert.throws(() => computeDays(emp, 'ontem', '2026-11-01'), /Período inválido/);
 });
+
+test('picagem apagada é ignorada; saída manual completa o dia', () => {
+  // 3 nov tinha só entrada (incompleto). Admin adiciona saída manual às 17:30.
+  db.prepare(`INSERT INTO punches (employee_id, type, created_at, source) VALUES (?, 'out', ?, 'admin')`).run(emp, at('2026-11-03T17:30'));
+  let [d] = computeDays(emp, '2026-11-03', '2026-11-03');
+  assert.equal(d.incomplete, false);
+  assert.equal(d.workedMin, 510);
+  assert.equal(d.punches.at(-1).manual, true);
+  assert.equal(d.punches.at(-1).locationName, null);
+  // apagar a saída volta a deixar o dia incompleto
+  db.prepare(`UPDATE punches SET deleted_at = ? WHERE employee_id = ? AND source = 'admin'`).run(new Date().toISOString(), emp);
+  [d] = computeDays(emp, '2026-11-03', '2026-11-03');
+  assert.equal(d.incomplete, true);
+  assert.equal(d.punches.length, 1);
+});
+
+test('saída órfã (sem entrada) aparece como incompleta', () => {
+  punch('out', '2026-11-10T18:00');
+  const [d] = computeDays(emp, '2026-11-10', '2026-11-10');
+  assert.equal(d.incomplete, true);
+  assert.equal(d.punches.length, 1);
+  assert.equal(d.workedMin, 0);
+});

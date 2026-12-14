@@ -96,6 +96,23 @@ Depois, na app de telemóvel, defina `EXPO_PUBLIC_API_URL` com o endereço públ
 | GET    | `/reports/hours`    | `?from=AAAA-MM-DD&to=AAAA-MM-DD[&employeeId=]` → dias e totais |
 | GET    | `/reports/summary`  | (admin) `?from&to` → totais por funcionário |
 
+## Fase 5 — Correção de picagens (admin) ✅
+
+- No **Histórico**, o admin abre o dia de um funcionário e pode **corrigir** (hora/tipo), **apagar** ou **adicionar** picagens
+- **Motivo obrigatório** em todas as correções; não é possível registar picagens no futuro
+- Sugestão automática do que falta (ex.: num dia "Incompleto" com entrada, sugere a **saída às 18:00**)
+- Picagens apagadas **não são eliminadas**: ficam marcadas como apagadas (`deleted_at`)
+- **Registo de alterações** (`punch_audit`): quem alterou, quando, o antes/depois e o motivo — por funcionário ou da equipa toda
+- O funcionário vê no seu histórico as marcas **"Corrigida"** / **"Adicionada pelo admin"** e o motivo
+- Migração automática das bases de dados existentes (ver `server/src/db.js`)
+
+| Método | Rota                             | Descrição |
+|--------|----------------------------------|-----------|
+| POST   | `/corrections/punches`           | (admin) `{ employeeId, type, at, reason }` |
+| PATCH  | `/corrections/punches/:id`       | (admin) `{ type?, at?, reason }` |
+| DELETE | `/corrections/punches/:id`       | (admin) `{ reason }` |
+| GET    | `/audit`                         | (admin) `?employeeId=` → últimas 200 alterações |
+
 ## Endereço de produção
 
 https://pickme-2gfg.onrender.com — a app web é **instalável no telemóvel** (Android: menu ⋮ → "Instalar app"; iPhone: Partilhar → "Adicionar ao ecrã principal").

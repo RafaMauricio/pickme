@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
-import { employeesApi, reportsApi, type DayHours, type Employee, type SummaryRow, type Totals } from './api';
+import { AuditLog, CorrectionForm, PunchMeta, suggestType } from './Corrections';
+import { employeesApi, reportsApi, type DayHours, type Employee, type Punch, type SummaryRow, type Totals } from './api';
 
 type Mode = 'semana' | 'mes';
 const key = (d: Date) => d.toLocaleDateString('sv-SE'); // YYYY-MM-DD local
@@ -72,7 +73,8 @@ export function History({ me }: { me: Employee }) {
 
       {selected === 'team'
         ? <TeamSummary from={key(from)} to={key(to)} onPick={setSelected} />
-        : <EmployeeHours employeeId={selected === me.id ? undefined : selected} mode={mode} from={key(from)} to={key(to)} />}
+        : <EmployeeHours employeeId={selected === me.id ? undefined : selected} targetId={selected} canEdit={isAdmin} mode={mode} from={key(from)} to={key(to)} />}
+      {isAdmin && selected === 'team' && <AuditLog refreshKey={0} />}
     </>
   );
 }
@@ -89,17 +91,35 @@ function TotalsCards({ t, days }: { t: Totals; days?: number }) {
   );
 }
 
-function EmployeeHours({ employeeId, mode, from, to }: { employeeId?: number; mode: Mode; from: string; to: string }) {
+type Editing =
+  | { mode: 'add'; date: string | null }
+  | { mode: 'edit' | 'delete'; punch: Punch };
+
+function EmployeeHours({ employeeId, targetId, canEdit, mode, from, to }: {
+  employeeId?: number; targetId: number; canEdit: boolean; mode: Mode; from: string; to: string;
+}) {
   const [data, setData] = useState<{ name: string; days: DayHours[]; totals: Totals } | null>(null);
   const [error, setError] = useState('');
   const [open, setOpen] = useState<string | null>(null);
+  const [editing, setEditing] = useState<Editing | null>(null);
+  const [version, setVersion] = useState(0);
 
   useEffect(() => {
     setError('');
     reportsApi.hours(from, to, employeeId)
       .then((r) => setData({ name: r.employee.name, days: r.days, totals: r.totals }))
       .catch((e) => setError(e.message));
-  }, [from, to, employeeId]);
+  }, [from, to, employeeId, version]);
+
+  const done = () => { setEditing(null); setVersion((v) => v + 1); };
+
+  // Data/hora proposta para uma picagem nova nesse dia: 18:00 para saídas, 09:00 para entradas (nunca no futuro)
+  const defaultDate = (date: string, punches: Punch[]) => {
+    const t = suggestType(punches);
+    const d = fromKey(date);
+    d.setHours(t === 'out' ? 18 : t === 'in' ? 9 : 14, 0, 0, 0);
+    return d > new Date() ? new Date() : d;
+  };
 
   // Subtotais por semana (segunda a domingo) na vista de mês
   const weeks = useMemo(() => {
@@ -137,7 +157,14 @@ function EmployeeHours({ employeeId, mode, from, to }: { employeeId?: number; mo
       </section>
 
       <section className="card">
-        <h3>Por dia</h3>
+        <div className="row-between">
+          <h3>Por dia</h3>
+          {canEdit && <button type="button" className="secondary small-btn" onClick={() => setEditing({ mode: 'add', date: null })}>＋ Adicionar picagem</button>}
+        </div>
+        {canEdit && editing?.mode === 'add' && editing.date === null && (
+          <CorrectionForm mode="add" employeeId={targetId} defaultDate={new Date(Math.min(Date.now(), fromKey(to).getTime() + 18 * 3600_000))}
+            defaultType="in" onDone={done} onCancel={() => setEditing(null)} />
+        )}
         {data.days.length === 0 && <p className="muted">Sem registos neste período.</p>}
         <ul className="list days">
           {[...data.days].reverse().map((d) => (
@@ -154,10 +181,30 @@ function EmployeeHours({ employeeId, mode, from, to }: { employeeId?: number; mo
                 <strong className="push hours">{fmtMin(d.workedMin)}</strong>
               </div>
               {open === d.date && (
-                <ul className="punch-detail">
+                <ul className="punch-detail" onClick={(e) => e.stopPropagation()}>
                   {d.punches.map((p) => (
-                    <li key={p.id}><span className="time">{hhmm(p.at)}</span> {p.label}
-                      <span className="muted small"> · {p.locationName} · {p.distanceM} m · {p.source === 'mobile' ? 'telemóvel' : 'web'}</span></li>
+                    <li key={p.id}>
+                      <div className="punch-line">
+                        <span><span className="time">{hhmm(p.at)}</span> {p.label} <PunchMeta p={p} /></span>
+                        {canEdit && (
+                          <span className="punch-actions">
+                            <button type="button" className="link" onClick={() => setEditing({ mode: 'edit', punch: p })}>Corrigir</button>
+                            <button type="button" className="link danger-text" onClick={() => setEditing({ mode: 'delete', punch: p })}>Apagar</button>
+                          </span>
+                        )}
+                      </div>
+                      {canEdit && editing && editing.mode !== 'add' && editing.punch.id === p.id && (
+                        <CorrectionForm mode={editing.mode} punch={p} onDone={done} onCancel={() => setEditing(null)} />
+                      )}
+                    </li>
+                  ))}
+                  {canEdit && (editing?.mode === 'add' && editing.date === d.date ? (
+                    <li><CorrectionForm mode="add" employeeId={targetId} defaultDate={defaultDate(d.date, d.punches)}
+                      defaultType={suggestType(d.punches)} onDone={done} onCancel={() => setEditing(null)} /></li>
+                  ) : (
+                    <li><button type="button" className="link left" onClick={() => setEditing({ mode: 'add', date: d.date })}>
+                      ＋ Adicionar picagem neste dia{d.incomplete && suggestType(d.punches) === 'out' ? ' (falta a saída)' : ''}
+                    </button></li>
                   ))}
                 </ul>
               )}
@@ -165,9 +212,10 @@ function EmployeeHours({ employeeId, mode, from, to }: { employeeId?: number; mo
           ))}
         </ul>
         {data.days.some((d) => d.incomplete) && (
-          <p className="muted small">"Incompleto": falta registar a saída. As horas desse turno não são contadas até ser corrigido.</p>
+          <p className="muted small">"Incompleto": falta registar a saída. As horas desse turno não são contadas até ser corrigido.{canEdit ? ' Toque no dia para corrigir.' : ' Fale com o administrador.'}</p>
         )}
       </section>
+      {canEdit && <AuditLog employeeId={targetId} refreshKey={version} />}
     </>
   );
 }

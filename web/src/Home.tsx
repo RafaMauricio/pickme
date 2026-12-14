@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { EmployeesAdmin } from './EmployeesAdmin';
 import { History } from './History';
+import { PunchMeta } from './Corrections';
 import { getPosition, PUNCH_BUTTONS, punchesApi, type Employee, type Punch, type PunchType, type WorkLocation } from './api';
 
 const STATE_TEXT: Record<string, string> = {
@@ -95,7 +96,7 @@ export function Home({ employee, onLogout }: { employee: Employee; onLogout: () 
                 <li key={p.id}>
                   <span className="time">{time(p.at)}</span>
                   <span>{p.label}</span>
-                  <span className="muted small">{p.locationName} · {p.distanceM} m · {p.source === 'mobile' ? 'telemóvel' : 'web'}</span>
+                  <span className="today-meta"><PunchMeta p={p} /></span>
                 </li>
               ))}
             </ul>

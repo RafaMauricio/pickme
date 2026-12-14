@@ -18,16 +18,21 @@ const NEXT_ALLOWED = {
 };
 
 const publicLocation = (l) => ({ id: l.id, name: l.name, latitude: l.latitude, longitude: l.longitude, radiusM: l.radius_m });
-const publicPunch = (p) => ({
+export const publicPunch = (p) => ({
   id: p.id, type: p.type, label: PUNCH_LABELS[p.type], at: p.created_at,
-  locationName: p.location_name, distanceM: Math.round(p.distance_m), source: p.source,
+  locationName: p.location_name ?? null,
+  distanceM: p.distance_m == null ? null : Math.round(p.distance_m),
+  source: p.source,
+  edited: !!p.edited,
+  manual: p.source === 'admin',
+  note: p.note ?? null,
 });
 
 function currentState(employeeId) {
   const since = new Date(Date.now() - STATE_WINDOW_MS).toISOString();
   const last = db
-    .prepare('SELECT type FROM punches WHERE employee_id = ? AND created_at >= ? ORDER BY created_at DESC, id DESC LIMIT 1')
-    .get(employeeId, since);
+    .prepare('SELECT type FROM punches WHERE employee_id = ? AND created_at >= ? AND created_at <= ? AND deleted_at IS NULL ORDER BY created_at DESC, id DESC LIMIT 1')
+    .get(employeeId, since, new Date().toISOString());
   return last?.type ?? 'none';
 }
 
@@ -69,8 +74,8 @@ router.delete('/locations/:id', requireAdmin, (req, res) => {
 // ---- Picagens ----
 router.get('/punches/today', (req, res) => {
   const punches = db.prepare(`
-    SELECT p.*, l.name AS location_name FROM punches p JOIN locations l ON l.id = p.location_id
-    WHERE p.employee_id = ? AND p.created_at >= ? ORDER BY p.created_at, p.id`).all(req.user.sub, startOfToday());
+    SELECT p.*, l.name AS location_name FROM punches p LEFT JOIN locations l ON l.id = p.location_id
+    WHERE p.employee_id = ? AND p.created_at >= ? AND p.deleted_at IS NULL ORDER BY p.created_at, p.id`).all(req.user.sub, startOfToday());
   const state = currentState(req.user.sub);
   res.json({ state, allowed: NEXT_ALLOWED[state], punches: punches.map(publicPunch) });
 });
@@ -110,12 +115,12 @@ router.post('/punches', (req, res) => {
   }
 
   const r = db.prepare(`
-    INSERT INTO punches (employee_id, type, created_at, latitude, longitude, accuracy_m, location_id, distance_m, source)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(
-    req.user.sub, type, new Date().toISOString(), latitude, longitude, accuracy, nearest.l.id, nearest.d,
+    INSERT INTO punches (employee_id, type, created_at, recorded_at, latitude, longitude, accuracy_m, location_id, distance_m, source)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(
+    req.user.sub, type, ...Array(2).fill(new Date().toISOString()), latitude, longitude, accuracy, nearest.l.id, nearest.d,
     source === 'mobile' ? 'mobile' : 'web',
   );
-  const punch = db.prepare('SELECT p.*, l.name AS location_name FROM punches p JOIN locations l ON l.id = p.location_id WHERE p.id = ?')
+  const punch = db.prepare('SELECT p.*, l.name AS location_name FROM punches p LEFT JOIN locations l ON l.id = p.location_id WHERE p.id = ?')
     .get(r.lastInsertRowid);
   res.status(201).json({ punch: publicPunch(punch) });
 });

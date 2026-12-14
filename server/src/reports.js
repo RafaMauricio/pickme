@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { db } from './db.js';
 import { requireAuth } from './auth.js';
-import { PUNCH_LABELS } from './punches.js';
+import { publicPunch } from './punches.js';
 
 // Turnos podem atravessar a meia-noite: vamos buscar picagens desde algumas horas antes do início do período
 const LOOKBACK_MS = 16 * 60 * 60 * 1000;
@@ -30,9 +30,10 @@ export function computeDays(employeeId, fromStr, toStr) {
   if ((end - from) / 86400000 > MAX_RANGE_DAYS) throw Object.assign(new Error('Período demasiado longo'), { status: 400 });
 
   const rows = db.prepare(`
-    SELECT p.id, p.type, p.created_at, p.distance_m, p.source, l.name AS location_name
-    FROM punches p JOIN locations l ON l.id = p.location_id
-    WHERE p.employee_id = ? AND p.created_at >= ? AND p.created_at < ?
+    SELECT p.*, l.name AS location_name,
+      (SELECT a.reason FROM punch_audit a WHERE a.punch_id = p.id ORDER BY a.id DESC LIMIT 1) AS note
+    FROM punches p LEFT JOIN locations l ON l.id = p.location_id
+    WHERE p.employee_id = ? AND p.created_at >= ? AND p.created_at < ? AND p.deleted_at IS NULL
     ORDER BY p.created_at, p.id`).all(employeeId, new Date(from - LOOKBACK_MS).toISOString(), end.toISOString());
 
   const now = new Date();
@@ -62,7 +63,12 @@ export function computeDays(employeeId, fromStr, toStr) {
       const d = day(shiftDay);
       if (!d.firstIn) d.firstIn = r.created_at;
     } else if (!shiftDay) {
-      continue; // picagem que pertence a um turno começado antes do período pedido
+      // sem entrada antes: pertence a um turno anterior ao período pedido, ou é uma picagem órfã
+      if (t < from) continue;
+      const d = day(dayKey(t));
+      d.incomplete = true;
+      d.punches.push(publicPunch(r));
+      continue;
     } else if (r.type === 'break_start' && workStart) {
       day(shiftDay)._w += t - workStart;
       workStart = null;
@@ -79,10 +85,7 @@ export function computeDays(employeeId, fromStr, toStr) {
     } else {
       day(shiftDay).incomplete = true; // sequência inesperada
     }
-    day(shiftDay).punches.push({
-      id: r.id, type: r.type, label: PUNCH_LABELS[r.type], at: r.created_at,
-      locationName: r.location_name, distanceM: Math.round(r.distance_m), source: r.source,
-    });
+    day(shiftDay).punches.push(publicPunch(r));
   }
 
   if (shiftDay && (workStart || breakStart)) {

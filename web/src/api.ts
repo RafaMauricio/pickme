@@ -54,7 +54,10 @@ export const api = {
 };
 
 export type PunchType = 'in' | 'break_start' | 'break_end' | 'out';
-export type Punch = { id: number; type: PunchType; label: string; at: string; locationName: string; distanceM: number; source: 'web' | 'mobile' };
+export type Punch = {
+  id: number; type: PunchType; label: string; at: string; locationName: string | null; distanceM: number | null;
+  source: 'web' | 'mobile' | 'admin'; edited?: boolean; manual?: boolean; note?: string | null;
+};
 export type WorkLocation = { id: number; name: string; latitude: number; longitude: number; radiusM: number };
 export type Position = { latitude: number; longitude: number; accuracy: number };
 
@@ -116,4 +119,21 @@ export const reportsApi = {
     request<{ employee: { id: number; name: string; employeeNumber: string }; days: DayHours[]; totals: Totals }>(
       `/reports/hours?from=${from}&to=${to}${employeeId ? `&employeeId=${employeeId}` : ''}`),
   summary: (from: string, to: string) => request<{ rows: SummaryRow[] }>(`/reports/summary?from=${from}&to=${to}`),
+};
+
+export type AuditEntry = {
+  id: number; at: string; action: 'create' | 'update' | 'delete'; reason: string; punchId: number; admin: string;
+  employee: { id: number; name: string; employeeNumber: string };
+  before: { type: PunchType; label: string; at: string } | null;
+  after: { type: PunchType; label: string; at: string } | null;
+};
+
+export const correctionsApi = {
+  add: (employeeId: number, type: PunchType, at: string, reason: string) =>
+    request<{ ok: true; id: number }>('/corrections/punches', { method: 'POST', body: JSON.stringify({ employeeId, type, at, reason }) }),
+  update: (id: number, patch: { type?: PunchType; at?: string }, reason: string) =>
+    request<{ ok: true }>(`/corrections/punches/${id}`, { method: 'PATCH', body: JSON.stringify({ ...patch, reason }) }),
+  remove: (id: number, reason: string) =>
+    request<{ ok: true }>(`/corrections/punches/${id}`, { method: 'DELETE', body: JSON.stringify({ reason }) }),
+  audit: (employeeId?: number) => request<{ entries: AuditEntry[] }>(`/audit${employeeId ? `?employeeId=${employeeId}` : ''}`),
 };
