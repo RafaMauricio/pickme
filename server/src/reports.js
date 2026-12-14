@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { db } from './db.js';
 import { requireAuth } from './auth.js';
 import { publicPunch } from './punches.js';
+import { computeCalendar, calendarTotals, bankBalance } from './schedules.js';
 
 // Turnos podem atravessar a meia-noite: vamos buscar picagens desde algumas horas antes do início do período
 const LOOKBACK_MS = 16 * 60 * 60 * 1000;
@@ -9,7 +10,7 @@ const MAX_RANGE_DAYS = 400;
 
 // "YYYY-MM-DD" no fuso horário do servidor (TZ)
 export const dayKey = (d) => d.toLocaleDateString('sv-SE');
-const parseDay = (s) => {
+export const parseDay = (s) => {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(s || '')) return null;
   const [y, m, d] = s.split('-').map(Number);
   const date = new Date(y, m - 1, d);
@@ -108,13 +109,6 @@ export function computeDays(employeeId, fromStr, toStr) {
   return result;
 }
 
-const totals = (days) => ({
-  workedMin: days.reduce((s, d) => s + d.workedMin, 0),
-  breakMin: days.reduce((s, d) => s + d.breakMin, 0),
-  daysWorked: days.filter((d) => d.workedMin > 0 || d.ongoing).length,
-  incompleteDays: days.filter((d) => d.incomplete).length,
-});
-
 export const router = Router();
 router.use('/reports', requireAuth);
 
@@ -133,8 +127,11 @@ router.get('/reports/hours', handle((req, res) => {
   if (employeeId !== req.user.sub && req.user.role !== 'admin') return res.status(403).json({ error: 'Sem permissão' });
   const emp = db.prepare('SELECT id, name, employee_number FROM employees WHERE id = ?').get(employeeId);
   if (!emp) return res.status(404).json({ error: 'Funcionário não encontrado' });
-  const days = computeDays(emp.id, req.query.from, req.query.to);
-  res.json({ employee: { id: emp.id, name: emp.name, employeeNumber: emp.employee_number }, days, totals: totals(days) });
+  const { days, scheduleName, hasSchedule } = computeCalendar(emp.id, req.query.from, req.query.to);
+  res.json({
+    employee: { id: emp.id, name: emp.name, employeeNumber: emp.employee_number, scheduleName },
+    days, totals: calendarTotals(days), hasSchedule, bankMin: hasSchedule ? bankBalance(emp.id) : null,
+  });
 }));
 
 // Resumo da equipa (admin)
@@ -142,7 +139,10 @@ router.get('/reports/summary', handle((req, res) => {
   if (req.user.role !== 'admin') return res.status(403).json({ error: 'Sem permissão' });
   const employees = db.prepare('SELECT id, name, employee_number, active FROM employees ORDER BY name COLLATE NOCASE').all();
   const rows = employees
-    .map((e) => ({ employee: { id: e.id, name: e.name, employeeNumber: e.employee_number, active: !!e.active }, ...totals(computeDays(e.id, req.query.from, req.query.to)) }))
+    .map((e) => {
+      const c = computeCalendar(e.id, req.query.from, req.query.to);
+      return { employee: { id: e.id, name: e.name, employeeNumber: e.employee_number, active: !!e.active, scheduleName: c.scheduleName }, ...calendarTotals(c.days) };
+    })
     .filter((r) => r.employee.active || r.workedMin > 0);
   res.json({ rows });
 }));

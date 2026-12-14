@@ -86,7 +86,7 @@ export function EmployeesAdmin({ me }: { me: Employee }) {
                 {e.role === 'admin' && <span className="badge">Admin</span>}
                 {!e.active && <span className="badge grey">Desativado</span>}
                 <div className="muted small">
-                  Nº {e.employeeNumber}{e.email ? ` · ${e.email}` : ''} · {e.lastLoginAt ? `último acesso ${new Date(e.lastLoginAt + 'Z').toLocaleDateString('pt-PT')}` : 'nunca entrou'}
+                  Nº {e.employeeNumber}{e.email ? ` · ${e.email}` : ''} · {e.scheduleName ?? 'sem horário'} · {e.lastLoginAt ? `último acesso ${new Date(e.lastLoginAt + 'Z').toLocaleDateString('pt-PT')}` : 'nunca entrou'}
                 </div>
               </div>
               <div className="emp-actions">

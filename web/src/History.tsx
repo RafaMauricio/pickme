@@ -12,6 +12,9 @@ export const fmtMin = (m: number) => {
   const h = Math.floor(m / 60), r = m % 60;
   return h ? `${h}h${r ? ` ${String(r).padStart(2, '0')}m` : ''}` : `${r}m`;
 };
+// Saldo com sinal: "+1h 35m", "−8h", "0m"
+export const fmtBalance = (m: number) => (m === 0 ? '0m' : `${m > 0 ? '+' : '−'}${fmtMin(Math.abs(m))}`);
+const balanceClass = (m: number | null | undefined) => (m ? (m > 0 ? 'balance-pos' : 'balance-neg') : '');
 const hhmm = (iso: string | null) => (iso ? new Date(iso).toLocaleTimeString('pt-PT', { hour: '2-digit', minute: '2-digit' }) : '—');
 
 function range(mode: Mode, anchor: Date) {
@@ -101,7 +104,22 @@ export function History({ me, initialEmployeeId }: { me: Employee; initialEmploy
   );
 }
 
-function TotalsCards({ t, days }: { t: Totals; days?: number }) {
+function TotalsCards({ t, days, hasSchedule, bankMin }: { t: Totals; days?: number; hasSchedule?: boolean; bankMin?: number | null }) {
+  if (hasSchedule) {
+    return (
+      <div className="stats">
+        <div><span>Trabalhado</span><strong>{fmtMin(t.workedMin)}</strong></div>
+        <div><span>Previsto</span><strong>{fmtMin(t.expectedMin)}</strong></div>
+        <div title="Trabalhado − previsto, nos dias já terminados deste período"><span>Saldo do período</span>
+          <strong className={balanceClass(t.balanceMin)}>{fmtBalance(t.balanceMin)}</strong></div>
+        {bankMin != null && <div title="Saldo acumulado desde que o horário foi atribuído (até ontem)"><span>Banco de horas</span>
+          <strong className={balanceClass(bankMin)}>{fmtBalance(bankMin)}</strong></div>}
+        <div className={t.lateCount ? 'warn' : ''}><span>Atrasos</span><strong>{t.lateCount}{t.lateCount ? <small> · {fmtMin(t.lateMin)}</small> : ''}</strong></div>
+        <div className={t.absentDays ? 'warn' : ''}><span>Faltas</span><strong>{t.absentDays}</strong></div>
+        {t.incompleteDays > 0 && <div className="warn"><span>Dias incompletos</span><strong>{t.incompleteDays}</strong></div>}
+      </div>
+    );
+  }
   return (
     <div className="stats">
       <div><span>Total trabalhado</span><strong>{fmtMin(t.workedMin)}</strong></div>
@@ -120,7 +138,7 @@ type Editing =
 function EmployeeHours({ employeeId, targetId, canEdit, mode, from, to }: {
   employeeId?: number; targetId: number; canEdit: boolean; mode: Mode; from: string; to: string;
 }) {
-  const [data, setData] = useState<{ name: string; days: DayHours[]; totals: Totals } | null>(null);
+  const [data, setData] = useState<{ name: string; days: DayHours[]; totals: Totals; scheduleName: string | null; hasSchedule: boolean; bankMin: number | null } | null>(null);
   const [error, setError] = useState('');
   const [open, setOpen] = useState<string | null>(null);
   const [editing, setEditing] = useState<Editing | null>(null);
@@ -129,7 +147,7 @@ function EmployeeHours({ employeeId, targetId, canEdit, mode, from, to }: {
   useEffect(() => {
     setError('');
     reportsApi.hours(from, to, employeeId)
-      .then((r) => setData({ name: r.employee.name, days: r.days, totals: r.totals }))
+      .then((r) => setData({ name: r.employee.name, days: r.days, totals: r.totals, scheduleName: r.employee.scheduleName, hasSchedule: r.hasSchedule, bankMin: r.bankMin }))
       .catch((e) => setError(e.message));
   }, [from, to, employeeId, version]);
 
@@ -162,7 +180,10 @@ function EmployeeHours({ employeeId, targetId, canEdit, mode, from, to }: {
     <>
       <section className="card">
         {employeeId && <h3>{data.name}</h3>}
-        <TotalsCards t={data.totals} />
+        <p className="muted small sched-line">
+          {data.hasSchedule ? <>Horário: <strong>{data.scheduleName}</strong></> : 'Sem horário atribuído: as horas são registadas, mas sem previsto, atrasos ou faltas.'}
+        </p>
+        <TotalsCards t={data.totals} hasSchedule={data.hasSchedule} bankMin={data.bankMin} />
         {weeks.length > 1 && (
           <div>
             <p className="muted small">Por semana</p>
@@ -196,11 +217,23 @@ function EmployeeHours({ employeeId, targetId, canEdit, mode, from, to }: {
                   <strong>{fromKey(d.date).toLocaleDateString('pt-PT', { weekday: 'short', day: 'numeric', month: 'short' })}</strong>
                   {d.ongoing && <span className="badge">Em curso</span>}
                   {d.incomplete && <span className="badge warn-badge" title="Falta registar a saída">Incompleto</span>}
+                  {d.absence && <span className={`badge abs-${d.absence.type}`}>{d.absence.label}</span>}
+                  {d.absent && <span className="badge falta" title="Dia de trabalho sem picagens nem ausência registada">Falta</span>}
+                  {d.lateMin > 0 && <span className="badge warn-badge" title={`Entrada prevista às ${d.schedule?.start}`}>Atraso {fmtMin(d.lateMin)}</span>}
                   <div className="muted small">
-                    {hhmm(d.firstIn)} → {d.ongoing ? 'agora' : hhmm(d.lastOut)}{d.breakMin ? ` · pausa ${fmtMin(d.breakMin)}` : ''}
+                    {d.punches.length
+                      ? <>{hhmm(d.firstIn)} → {d.ongoing ? 'agora' : hhmm(d.lastOut)}{d.breakMin ? ` · pausa ${fmtMin(d.breakMin)}` : ''}</>
+                      : d.absence ? (d.absence.note || (d.absence.everyone ? 'Toda a equipa' : 'Ausência registada'))
+                      : d.missingToday ? 'Ainda sem entrada' : 'Sem picagens'}
+                    {d.schedule && ` · previsto ${d.schedule.start}–${d.schedule.end}`}
                   </div>
                 </div>
-                <strong className="push hours">{fmtMin(d.workedMin)}</strong>
+                <div className="push day-right">
+                  <strong className="hours">{d.punches.length || !d.absence ? fmtMin(d.workedMin) : '—'}</strong>
+                  {d.balanceMin != null && d.balanceMin !== 0 && (
+                    <small className={balanceClass(d.balanceMin)}>{fmtBalance(d.balanceMin)}</small>
+                  )}
+                </div>
               </div>
               {open === d.date && (
                 <ul className="punch-detail" onClick={(e) => e.stopPropagation()}>
@@ -263,14 +296,17 @@ function TeamSummary({ from, to, onPick }: { from: string; to: string; onPick: (
       </div>
       <div className="table-wrap">
         <table className="table">
-          <thead><tr><th>Funcionário</th><th>Horas</th><th>Dias</th><th>Média/dia</th><th>Incompletos</th></tr></thead>
+          <thead><tr><th>Funcionário</th><th>Horas</th><th>Previsto</th><th>Saldo</th><th>Dias</th><th>Atrasos</th><th>Faltas</th><th>Incompletos</th></tr></thead>
           <tbody>
             {rows.map((r) => (
               <tr key={r.employee.id} onClick={() => onPick(r.employee.id)} title="Ver detalhe">
-                <td><strong>{r.employee.name}</strong><div className="muted small">Nº {r.employee.employeeNumber}</div></td>
+                <td><strong>{r.employee.name}</strong><div className="muted small">Nº {r.employee.employeeNumber} · {r.employee.scheduleName ?? 'sem horário'}</div></td>
                 <td>{fmtMin(r.workedMin)}</td>
+                <td>{r.employee.scheduleName ? fmtMin(r.expectedMin) : '—'}</td>
+                <td className={r.employee.scheduleName ? balanceClass(r.balanceMin) : ''}>{r.employee.scheduleName ? fmtBalance(r.balanceMin) : '—'}</td>
                 <td>{r.daysWorked}</td>
-                <td>{r.daysWorked ? fmtMin(Math.round(r.workedMin / r.daysWorked)) : '—'}</td>
+                <td>{r.lateCount ? <span className="badge warn-badge">{r.lateCount}</span> : '—'}</td>
+                <td>{r.absentDays ? <span className="badge falta">{r.absentDays}</span> : '—'}</td>
                 <td>{r.incompleteDays ? <span className="badge warn-badge">{r.incompleteDays}</span> : '—'}</td>
               </tr>
             ))}

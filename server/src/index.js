@@ -12,6 +12,7 @@ import { router as correctionsRouter } from './corrections.js';
 import { router as dashboardRouter } from './dashboard.js';
 import { router as exportRouter } from './export.js';
 import { router as backupRouter, scheduleBackups } from './backup.js';
+import { router as schedulesRouter } from './schedules.js';
 
 const app = express();
 app.use(cors());
@@ -76,6 +77,7 @@ app.use(correctionsRouter);
 app.use(dashboardRouter);
 app.use(exportRouter);
 app.use(backupRouter);
+app.use(schedulesRouter);
 
 serveWeb(app);
 ensureAdmin();

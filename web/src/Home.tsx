@@ -7,17 +7,19 @@ import { Profile } from './Profile';
 import { PunchHome } from './PunchHome';
 import { Icon } from './Icons';
 import { AdminDashboard } from './AdminDashboard';
+import { SchedulesAdmin } from './Schedules';
 
-type Tab = 'inicio' | 'historico' | 'funcionarios' | 'locais' | 'perfil';
+type Tab = 'inicio' | 'historico' | 'funcionarios' | 'horarios' | 'locais' | 'perfil';
 const TABS: { id: Tab; label: string; icon: Parameters<typeof Icon>[0]['name']; admin?: boolean }[] = [
   { id: 'inicio', label: 'Início', icon: 'home' },
   { id: 'historico', label: 'Histórico', icon: 'history' },
   { id: 'funcionarios', label: 'Equipa', icon: 'users', admin: true },
+  { id: 'horarios', label: 'Horários', icon: 'calendar', admin: true },
   { id: 'locais', label: 'Locais', icon: 'pin', admin: true },
   { id: 'perfil', label: 'Perfil', icon: 'user' },
 ];
 const TITLES: Record<Tab, string> = {
-  inicio: 'Registo de ponto', historico: 'Histórico', funcionarios: 'Funcionários', locais: 'Locais de trabalho', perfil: 'O meu perfil',
+  inicio: 'Registo de ponto', historico: 'Histórico', funcionarios: 'Funcionários', horarios: 'Horários e ausências', locais: 'Locais de trabalho', perfil: 'O meu perfil',
 };
 
 export function Home({ employee, onLogout }: { employee: Employee; onLogout: () => void }) {
@@ -62,10 +64,11 @@ export function Home({ employee, onLogout }: { employee: Employee; onLogout: () 
 
         <main className={`content${isAdmin && tab === 'inicio' ? ' wide' : ''}`}>
           {tab === 'inicio' && (isAdmin
-            ? <AdminDashboard me={employee} onShowHistory={() => go('historico')} onOpenEmployee={(id) => go('historico', id)} onShowBackups={() => go('perfil')} />
+            ? <AdminDashboard me={employee} onShowHistory={() => go('historico')} onOpenEmployee={(id) => go('historico', id)} onShowBackups={() => go('perfil')} onShowSchedules={() => go('horarios')} />
             : <PunchHome employee={employee} onShowHistory={() => go('historico')} />)}
           {tab === 'historico' && <History key={historyFor ?? 'x'} me={employee} initialEmployeeId={historyFor} />}
           {tab === 'funcionarios' && <EmployeesAdmin me={employee} />}
+          {tab === 'horarios' && <SchedulesAdmin />}
           {tab === 'locais' && <LocationsAdmin />}
           {tab === 'perfil' && <Profile employee={employee} onLogout={onLogout} />}
         </main>
@@ -73,7 +76,7 @@ export function Home({ employee, onLogout }: { employee: Employee; onLogout: () 
 
       {/* Navegação inferior (telemóvel) */}
       <nav className="bottomnav">
-        {tabs.map((t) => (
+        {tabs.filter((t) => !(isAdmin && t.id === 'perfil')).map((t) => (
           <button key={t.id} className={tab === t.id ? 'active' : ''} onClick={() => go(t.id)}>
             <Icon name={t.icon} size={22} /><span>{t.label}</span>
           </button>

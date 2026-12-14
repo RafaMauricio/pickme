@@ -15,8 +15,8 @@ const STATUS = {
 } as const;
 const PAGE = 8;
 
-export function AdminDashboard({ me, onOpenEmployee, onShowHistory, onShowBackups }: {
-  me: Employee; onOpenEmployee: (id: number) => void; onShowHistory: () => void; onShowBackups: () => void;
+export function AdminDashboard({ me, onOpenEmployee, onShowHistory, onShowBackups, onShowSchedules }: {
+  me: Employee; onOpenEmployee: (id: number) => void; onShowHistory: () => void; onShowBackups: () => void; onShowSchedules: () => void;
 }) {
   const [data, setData] = useState<Dashboard | null>(null);
   const [error, setError] = useState('');
@@ -38,7 +38,13 @@ export function AdminDashboard({ me, onOpenEmployee, onShowHistory, onShowBackup
   const pages = Math.max(1, Math.ceil(data.todayRows.length / PAGE));
   const rows = data.todayRows.slice(page * PAGE, page * PAGE + PAGE);
   const backupAlert = a.backup.stale || a.backup.remoteFailed;
-  const alertCount = (a.incidents.length ? 1 : 0) + (a.longShifts.length ? 1 : 0) + (a.notPunched.length ? 1 : 0) + (backupAlert ? 1 : 0);
+  const alertCount = [a.incidents, a.longShifts, a.notPunched, a.late, a.absentDays, a.away, a.noSchedule]
+    .filter((l) => l.length).length + (backupAlert ? 1 : 0);
+  const punchedSub = data.holiday
+    ? `Feriado: ${data.holiday}`
+    : k.expectedToday
+      ? `de ${k.expectedToday} com horário hoje · ${k.workingNow} em serviço${k.onBreakNow ? `, ${k.onBreakNow} em pausa` : ''}`
+      : `${pct}% da equipa · ${k.workingNow} em serviço${k.onBreakNow ? `, ${k.onBreakNow} em pausa` : ''}`;
 
   return (
     <div className="dash">
@@ -46,10 +52,12 @@ export function AdminDashboard({ me, onOpenEmployee, onShowHistory, onShowBackup
         <Kpi icon="users" tone="blue" label="Funcionários ativos" value={String(k.activeEmployees)}
           sub={k.totalEmployees > k.activeEmployees ? `de ${k.totalEmployees} registados` : 'toda a equipa'} />
         <Kpi icon="check" tone="green" label="Picaram hoje" value={String(k.punchedToday)}
-          sub={`${pct}% da equipa · ${k.workingNow} em serviço${k.onBreakNow ? `, ${k.onBreakNow} em pausa` : ''}`} />
+          sub={punchedSub} />
         <Kpi icon="clock" tone="amber" label="Horas hoje" value={fmtMin(k.hoursTodayMin)} sub={`Esta semana: ${fmtMin(k.hoursWeekMin)}`} />
-        <Kpi icon="alert" tone={k.incidents ? 'red' : 'grey'} label="Incidências" value={String(k.incidents)}
-          sub={k.incidents ? 'dias incompletos por corrigir' : 'nada por corrigir'} />
+        <Kpi icon="alert" tone={k.incidents || k.absentDays ? 'red' : 'grey'} label="Incidências" value={String(k.incidents + k.absentDays)}
+          sub={k.incidents || k.absentDays
+            ? [k.incidents && `${k.incidents} sem saída`, k.absentDays && `${k.absentDays} ${k.absentDays === 1 ? 'falta' : 'faltas'}`].filter(Boolean).join(' · ') + ' (14 dias)'
+            : 'nada por corrigir'} />
       </section>
 
       <section className="dash-row">
@@ -86,9 +94,34 @@ export function AdminDashboard({ me, onOpenEmployee, onShowHistory, onShowBackup
               onPick={onOpenEmployee} />
           )}
           {a.notPunched.length > 0 && (
-            <Alert tone="blue" icon="user" title={`${a.notPunched.length} sem entrada hoje`}
-              items={a.notPunched.slice(0, 3).map((e) => ({ id: e.id, text: e.name }))} more={a.notPunched.length - 3}
+            <Alert tone="blue" icon="user" title={`${a.notPunched.length} ainda sem entrada`}
+              items={a.notPunched.slice(0, 3).map((e) => ({ id: e.id, text: `${e.name} · entrada às ${e.start}` }))} more={a.notPunched.length - 3}
               onPick={onOpenEmployee} />
+          )}
+          {a.late.length > 0 && (
+            <Alert tone="amber" icon="clock" title={`${a.late.length} ${a.late.length === 1 ? 'atraso' : 'atrasos'} hoje`}
+              items={a.late.slice(0, 3).map((l) => ({ id: l.employee.id, text: `${l.employee.name} · ${hhmm(l.firstIn)} (+${fmtMin(l.lateMin)})` }))}
+              more={a.late.length - 3} onPick={onOpenEmployee} />
+          )}
+          {a.absentDays.length > 0 && (
+            <Alert tone="red" icon="calendar" title={`${a.absentDays.length} ${a.absentDays.length === 1 ? 'falta' : 'faltas'} sem justificação`}
+              items={a.absentDays.slice(0, 3).map((f) => ({ id: f.employee.id, text: `${f.employee.name} · ${shortDate(f.date)}` }))}
+              more={a.absentDays.length - 3} onPick={onOpenEmployee} />
+          )}
+          {a.away.length > 0 && (
+            <Alert tone="grey" icon="calendar" title={`${a.away.length} ${a.away.length === 1 ? 'ausente' : 'ausentes'} hoje`}
+              items={a.away.slice(0, 3).map((w) => ({ id: w.employee.id, text: `${w.employee.name} · ${w.label}` }))}
+              more={a.away.length - 3} onPick={onOpenEmployee} />
+          )}
+          {a.noSchedule.length > 0 && (
+            <div className="alert-item">
+              <span className="kpi-icon grey sm"><Icon name="clock" size={18} /></span>
+              <div>
+                <strong>{a.noSchedule.length} sem horário atribuído</strong>
+                <span className="muted small">Sem horário não há atrasos nem faltas.</span>
+                <button className="alert-link" onClick={onShowSchedules}>Configurar horários</button>
+              </div>
+            </div>
           )}
         </div>
       </section>
@@ -112,7 +145,8 @@ export function AdminDashboard({ me, onOpenEmployee, onShowHistory, onShowBackup
                       </div>
                     </td>
                     <td>{r.location ?? '—'}</td>
-                    <td><span className="dot-time"><i className="g" />{hhmm(r.firstIn)}</span></td>
+                    <td><span className="dot-time"><i className="g" />{hhmm(r.firstIn)}</span>
+                      {r.lateMin > 0 && <div className="late-text small" title={`Entrada prevista às ${r.schedule?.start}`}>+{fmtMin(r.lateMin)}</div>}</td>
                     <td>{r.lastOut ? <span className="dot-time"><i className="r" />{hhmm(r.lastOut)}</span> : '—'}</td>
                     <td>{r.breakMin ? fmtMin(r.breakMin) : '—'}</td>
                     <td><strong>{fmtMin(r.workedMin)}</strong></td>
@@ -130,7 +164,8 @@ export function AdminDashboard({ me, onOpenEmployee, onShowHistory, onShowBackup
               <div className="who">
                 <span className="avatar sm">{r.employee.name.split(' ').slice(0, 2).map((w) => w[0]).join('')}</span>
                 <div><strong>{r.employee.name}</strong>
-                  <div className="muted small">{hhmm(r.firstIn)} → {r.lastOut ? hhmm(r.lastOut) : '…'}{r.breakMin ? ` · pausa ${fmtMin(r.breakMin)}` : ''}</div>
+                  <div className="muted small">{hhmm(r.firstIn)} → {r.lastOut ? hhmm(r.lastOut) : '…'}{r.breakMin ? ` · pausa ${fmtMin(r.breakMin)}` : ''}
+                    {r.lateMin > 0 && <span className="late-text"> · +{fmtMin(r.lateMin)}</span>}</div>
                 </div>
               </div>
               <div className="tc-right">

@@ -131,3 +131,29 @@ db.exec(`
   CREATE INDEX IF NOT EXISTS punch_audit_punch ON punch_audit(punch_id);
   CREATE INDEX IF NOT EXISTS punch_audit_employee ON punch_audit(employee_id, at);
 `);
+
+// Horários e ausências
+db.exec(`
+  CREATE TABLE IF NOT EXISTS schedules (
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    name       TEXT    NOT NULL,
+    days_json  TEXT    NOT NULL,              -- { "1": { "start": "09:00", "end": "18:00", "breakMin": 60 }, … } (0 = domingo)
+    created_at TEXT    NOT NULL DEFAULT (datetime('now'))
+  );
+
+  CREATE TABLE IF NOT EXISTS absences (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    employee_id INTEGER REFERENCES employees(id),   -- NULL = todos (ex.: feriado)
+    type        TEXT    NOT NULL CHECK (type IN ('feriado', 'ferias', 'folga', 'baixa', 'falta_justificada', 'outro')),
+    date_from   TEXT    NOT NULL,                   -- YYYY-MM-DD
+    date_to     TEXT    NOT NULL,
+    note        TEXT,
+    created_by  INTEGER REFERENCES employees(id),
+    created_at  TEXT    NOT NULL DEFAULT (datetime('now'))
+  );
+  CREATE INDEX IF NOT EXISTS absences_dates ON absences(date_from, date_to);
+`);
+const empCols = db.prepare('PRAGMA table_info(employees)').all().map((c) => c.name);
+if (!empCols.includes('schedule_id')) db.exec('ALTER TABLE employees ADD COLUMN schedule_id INTEGER REFERENCES schedules(id)');
+// A partir de que dia o horário conta (para não gerar faltas antes de o horário ter sido atribuído)
+if (!empCols.includes('schedule_from')) db.exec('ALTER TABLE employees ADD COLUMN schedule_from TEXT');

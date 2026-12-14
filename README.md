@@ -167,6 +167,28 @@ Também funciona com Backblaze B2 ou AWS S3 (`BACKUP_S3_REGION`, e sem `BACKUP_S
 2. **Manual Deploy → Restart service**. No arranque, a app verifica o ficheiro, guarda a base de dados atual em
    `backups/pickme-antes-de-repor-*.db` e repõe a cópia. Um ficheiro inválido é ignorado (fica `restore.db.invalido`).
 
+## Fase 9 — Horários e turnos ✅
+No separador **Horários** (admin):
+- **Horários**: nome e, para cada dia da semana, entrada, saída e pausa (ex.: "Normal", seg–sex 09:00–18:00, 1h de pausa).
+  Saída antes da entrada (22:00–06:00) = turno noturno que acaba no dia seguinte.
+- **Horário de cada funcionário**, com a data **desde** quando conta (atrasos, faltas e saldo só a partir daí).
+- **Feriados e ausências**: feriados (toda a equipa), férias, folgas, baixas, faltas justificadas. O botão
+  "Juntar feriados nacionais" adiciona os 13 feriados nacionais do ano (inclui Sexta-feira Santa, Páscoa e Corpo de Deus).
+
+A app calcula por dia: **previsto**, **atraso** (entrada mais de `LATE_TOLERANCE_MIN` = 10 min depois da hora),
+**falta** (dia de trabalho sem picagens nem ausência), e **saldo** = trabalhado − previsto (só em dias terminados;
+trabalho em dias sem horário ou feriados conta todo como extra). O **banco de horas** é o saldo acumulado desde a data "desde".
+Aparece no histórico, no ecrã de picagem, nos alertas do painel e no Excel (colunas Horário, Previsto, Saldo, Atrasos, Faltas).
+
+| Método | Rota | Descrição |
+|---|---|---|
+| GET/POST | `/schedules` | Lista / cria horários |
+| PUT/DELETE | `/schedules/:id` | Edita / apaga (não apaga se estiver atribuído) |
+| PATCH | `/employees/:id` | `{ scheduleId, scheduleFrom }` atribui o horário |
+| GET/POST | `/absences?year=` | Lista / regista ausências e feriados |
+| DELETE | `/absences/:id` | Apaga |
+| POST | `/absences/holidays` | `{ year }` junta os feriados nacionais |
+
 ## Endereço de produção
 
 https://pickme-2gfg.onrender.com — a app web é **instalável no telemóvel** (Android: menu ⋮ → "Instalar app"; iPhone: Partilhar → "Adicionar ao ecrã principal").
@@ -211,5 +233,5 @@ npx expo start            # leia o QR code com a app Expo Go
 No telemóvel, `localhost` não aponta para o computador — use o IP da rede local (ex.: `http://192.168.1.50:4000`).
 
 ## Próximas fases
-- Histórico e totais de horas por funcionário
-- Back-office de admin (gestão de funcionários, correções, exportação)
+- Pedidos de férias pelo funcionário (com aprovação do admin)
+- Notificações (ex.: lembrete de saída)

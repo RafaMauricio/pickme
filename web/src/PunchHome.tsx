@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { getPosition, PUNCH_BUTTONS, punchesApi, reportsApi, type Employee, type Punch, type PunchType } from './api';
-import { fmtMin } from './History';
+import { getPosition, PUNCH_BUTTONS, punchesApi, reportsApi, type Employee, type Punch, type PunchType, type TodayPlan } from './api';
+import { fmtBalance, fmtMin } from './History';
 import { PunchMeta } from './Corrections';
 import { Icon } from './Icons';
 
@@ -35,7 +35,8 @@ export function PunchHome({ employee, onShowHistory, compact = false }: { employ
   const [state, setState] = useState<State>('none');
   const [allowed, setAllowed] = useState<PunchType[]>([]);
   const [punches, setPunches] = useState<Punch[]>([]);
-  const [week, setWeek] = useState<{ min: number; at: number } | null>(null);
+  const [week, setWeek] = useState<{ min: number; at: number; bankMin: number | null } | null>(null);
+  const [plan, setPlan] = useState<TodayPlan | null>(null);
   const [busy, setBusy] = useState<PunchType | null>(null);
   const [message, setMessage] = useState<{ kind: 'error' | 'ok'; text: string } | null>(null);
   const [now, setNow] = useState(() => new Date());
@@ -53,7 +54,8 @@ export function PunchHome({ employee, onShowHistory, compact = false }: { employ
     setState(t.state);
     setAllowed(t.allowed);
     setPunches(t.punches);
-    if (w) setWeek({ min: w.totals.workedMin, at: Date.now() });
+    setPlan(t.plan ?? null);
+    if (w) setWeek({ min: w.totals.workedMin, at: Date.now(), bankMin: w.bankMin });
   }, []);
 
   useEffect(() => {
@@ -108,7 +110,10 @@ export function PunchHome({ employee, onShowHistory, compact = false }: { employ
         <div className="ph-time" aria-live="off">{now.toLocaleTimeString('pt-PT')}</div>
         {compact && <p className="ph-date">{now.toLocaleDateString('pt-PT', { weekday: 'long', day: 'numeric', month: 'long' })}</p>}
         <span className={`pill pill-${status.cls}`}><i />{status.text}</span>
-        {working && firstIn && <p className="muted small">Entrada às {hhmm(firstIn.at)}</p>}
+        {working && firstIn && <p className="muted small">Entrada às {hhmm(firstIn.at)}{plan?.schedule ? ` · saída prevista às ${plan.schedule.end}` : ''}</p>}
+        {state === 'none' && !punches.length && (plan?.absence
+          ? <p className="muted small">Hoje: {plan.absence.label}{plan.absence.note ? ` (${plan.absence.note})` : ''}</p>
+          : plan?.schedule ? <p className={`small ${plan.missing ? 'late-text' : 'muted'}`}>Entrada prevista às {plan.schedule.start}{plan.missing ? ' · já passou da hora' : ''}</p> : null)}
         {state === 'break_start' && last && <p className="muted small">Pausa desde as {hhmm(last.at)}</p>}
 
         {primary && (
@@ -138,11 +143,19 @@ export function PunchHome({ employee, onShowHistory, compact = false }: { employ
       <section className="ph-info">
         <div className="info-card">
           <span className="info-icon"><Icon name="clock" /></span>
-          <div><small>Horas trabalhadas hoje</small><strong>{fmtMin(todayMin)}</strong></div>
+          <div><small>Horas trabalhadas hoje</small><strong>{fmtMin(todayMin)}{plan?.schedule ? <small className="of"> de {fmtMin(plan.schedule.expectedMin)}</small> : null}</strong></div>
+        </div>
+        <div className="info-card">
+          <span className="info-icon"><Icon name="history" /></span>
+          <div><small>Horário de hoje</small><strong>
+            {plan?.absence ? plan.absence.label : plan?.schedule ? `${plan.schedule.start}–${plan.schedule.end}` : plan ? 'Folga' : '—'}
+          </strong></div>
         </div>
         <div className="info-card">
           <span className="info-icon"><Icon name="calendar" /></span>
-          <div><small>Esta semana</small><strong>{weekMin === null ? '—' : fmtMin(weekMin)}</strong></div>
+          <div><small>Esta semana</small><strong>{weekMin === null ? '—' : fmtMin(weekMin)}</strong>
+            {week?.bankMin != null && <small className={week.bankMin < 0 ? 'balance-neg' : week.bankMin > 0 ? 'balance-pos' : ''}>Banco de horas: {fmtBalance(week.bankMin)}</small>}
+          </div>
         </div>
         <div className="info-card">
           <span className="info-icon"><Icon name="pin" /></span>

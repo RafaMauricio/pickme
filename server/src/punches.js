@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { db } from './db.js';
 import { requireAuth } from './auth.js';
 import { distanceMeters, isLatitude, isLongitude } from './geo.js';
+import { todayPlan } from './schedules.js';
 
 // Precisão mínima exigida ao GPS (metros). Acima disto a posição é demasiado vaga.
 const MAX_ACCURACY_M = Number(process.env.MAX_GPS_ACCURACY_M) || 100;
@@ -77,7 +78,7 @@ router.get('/punches/today', (req, res) => {
     SELECT p.*, l.name AS location_name FROM punches p LEFT JOIN locations l ON l.id = p.location_id
     WHERE p.employee_id = ? AND p.created_at >= ? AND p.deleted_at IS NULL ORDER BY p.created_at, p.id`).all(req.user.sub, startOfToday());
   const state = currentState(req.user.sub);
-  res.json({ state, allowed: NEXT_ALLOWED[state], punches: punches.map(publicPunch) });
+  res.json({ state, allowed: NEXT_ALLOWED[state], punches: punches.map(publicPunch), plan: todayPlan(req.user.sub) });
 });
 
 router.post('/punches', (req, res) => {

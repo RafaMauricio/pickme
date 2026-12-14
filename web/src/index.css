@@ -235,7 +235,7 @@ button.small-btn { padding: 8px 12px; font-size: 14px; }
 @keyframes spin { to { transform: rotate(360deg) } }
 
 .ph-info { display: grid; gap: 12px; }
-@media (min-width: 600px) { .ph-info { grid-template-columns: repeat(3, 1fr); } }
+@media (min-width: 600px) { .ph-info { grid-template-columns: repeat(2, 1fr); } }
 .info-card {
   background: #fff; border-radius: 16px; padding: 16px; display: flex; gap: 12px; align-items: center;
   box-shadow: 0 8px 30px rgba(31, 35, 51, 0.06);
@@ -377,3 +377,53 @@ button.small-btn { padding: 8px 12px; font-size: 14px; }
 .actions button svg { vertical-align: -3px; margin-right: 4px; }
 .backups li { gap: 10px; }
 .backups li .push { margin-left: auto; }
+
+/* ---- Horários ---- */
+.sched-form { gap: 14px; }
+.sched-grid { display: grid; grid-template-columns: 1.3fr 1fr 1fr 0.9fr auto; gap: 8px 10px; align-items: center; }
+.sched-row { display: contents; }
+.sched-row input[type='time'], .sched-row input[type='number'] { padding: 8px 10px; min-width: 0; }
+.sched-row .folga { grid-column: span 4; }
+.sched-row.off .checkbox span { color: var(--muted); }
+.wd-short { display: none; }
+.list li.assign { gap: 10px; }
+.list li.assign select { min-width: 150px; }
+.since { display: flex; align-items: center; gap: 6px; color: var(--muted); min-width: 190px; }
+.since input { padding: 6px 8px; }
+.saved { color: var(--green, #16a34a); min-width: 80px; }
+.compact-nav { gap: 8px; }
+.compact-nav button.icon { width: 36px; height: 36px; font-size: 20px; }
+.badge.abs-feriado { background: #eaf0ff; color: var(--brand); }
+.badge.abs-ferias { background: #e6f6ec; color: #13703a; }
+.badge.abs-folga { background: #eceef3; color: #4b5064; }
+.badge.abs-baixa { background: #fdecec; color: #b42318; }
+.badge.abs-falta_justificada, .badge.abs-outro { background: #fff4e0; color: #b26a00; }
+.badge.falta { background: #fdecec; color: #b42318; }
+.balance-pos { color: #13703a; }
+.balance-neg { color: #b42318; }
+@media (max-width: 860px) {
+  .sched-grid { grid-template-columns: 1fr 1fr 1fr 0.8fr; }
+  .sched-grid > span:nth-child(5) { display: none; }
+  .sched-row .link { display: none; }
+  .sched-row .folga { grid-column: span 3; }
+  .wd-long { display: none; }
+  .wd-short { display: inline; }
+  .since { min-width: 0; }
+}
+.day-right { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; }
+.day-right small { font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.stats strong small { font-size: 13px; font-weight: 500; color: var(--muted); }
+.sched-line { margin: 0 0 10px; }
+.info-card strong .of { display: inline; font-size: 13px; font-weight: 500; }
+.info-card .balance-pos, .info-card .balance-neg { color: inherit; }
+.info-card small.balance-pos { color: #13703a; }
+.info-card small.balance-neg { color: #b42318; }
+.late-text { color: #b26a00; font-weight: 600; }
+.alert-item .muted.small { display: block; }
+.ph.compact .late-text, .ph.compact .ph-clock .muted { color: #fff; opacity: .9; }
+.day-right .hours { white-space: nowrap; }
+@media (max-width: 860px) {
+  .sched-grid { grid-template-columns: auto 1fr 1fr 64px; gap: 8px 6px; }
+  .sched-row input[type='time'], .sched-row input[type='number'] { padding: 8px 6px; font-size: 15px; }
+  .sched-row input[type='time']::-webkit-calendar-picker-indicator { display: none; }
+}

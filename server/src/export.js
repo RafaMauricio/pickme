@@ -3,11 +3,14 @@ import { Router } from 'express';
 import ExcelJS from 'exceljs';
 import { db } from './db.js';
 import { requireAuth } from './auth.js';
-import { computeDays } from './reports.js';
+import { computeCalendar, calendarTotals } from './schedules.js';
 
 const BRAND = 'FF2457E6';
 const WEEKDAYS = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
-const STATUS = (d) => (d.ongoing ? 'Em curso' : d.incomplete ? 'Incompleto' : 'Completo');
+const STATUS = (d) => (d.ongoing ? 'Em curso' : d.incomplete ? 'Incompleto' : d.absent ? 'Falta'
+  : d.absence && !d.punches.length ? d.absence.label : d.punches.length ? 'Completo' : '');
+const HOURS = '+0.00;-0.00;0.00'; // saldo em horas decimais (o Excel não mostra durações negativas)
+const hours = (min) => (min == null ? null : Math.round((min / 60) * 100) / 100);
 const ORIGIN = { web: 'Web', mobile: 'Telemóvel', admin: 'Adicionada pelo admin' };
 
 // O Excel não tem fusos horários: gravamos a hora local (TZ do servidor) como se fosse UTC
@@ -47,12 +50,15 @@ router.get('/reports/export.xlsx', requireAuth, async (req, res) => {
 
   let perEmployee;
   try {
-    perEmployee = employees.map((e) => ({ e, days: computeDays(e.id, from, to) }));
+    perEmployee = employees.map((e) => {
+      const c = computeCalendar(e.id, from, to);
+      return { e, days: c.days, scheduleName: c.scheduleName };
+    });
   } catch (err) {
     return res.status(err.status || 500).json({ error: err.message });
   }
   // Na equipa, omitir inativos sem horas no período
-  perEmployee = perEmployee.filter(({ e, days }) => e.active || days.length);
+  perEmployee = perEmployee.filter(({ e, days }) => e.active || days.some((d) => d.punches.length));
 
   const wb = new ExcelJS.Workbook();
   wb.creator = 'Pickme';
@@ -64,20 +70,22 @@ router.get('/reports/export.xlsx', requireAuth, async (req, res) => {
     ['Funcionário', 'name', 28], ['Nº', 'number', 10], ['Dias trabalhados', 'days', 16, '0'],
     ['Horas trabalhadas', 'worked', 18, '[h]:mm'], ['Média por dia', 'avg', 15, '[h]:mm'],
     ['Pausas', 'breaks', 12, '[h]:mm'], ['Dias incompletos', 'incomplete', 16, '0'],
+    ['Horário', 'schedule', 18], ['Previsto', 'expected', 12, '[h]:mm'], ['Saldo (h)', 'balance', 11, HOURS],
+    ['Atrasos', 'late', 10, '0'], ['Faltas', 'absent', 9, '0'], ['Dias de ausência', 'away', 16, '0'],
   ]);
-  for (const { e, days } of perEmployee) {
-    const worked = days.reduce((s, d) => s + d.workedMin, 0);
-    const n = days.filter((d) => d.workedMin > 0 || d.ongoing).length;
+  for (const { e, days, scheduleName } of perEmployee) {
+    const t = calendarTotals(days);
     resumo.addRow({
-      name: e.name, number: e.employee_number, days: n, worked: duration(worked),
-      avg: duration(n ? Math.round(worked / n) : 0), breaks: duration(days.reduce((s, d) => s + d.breakMin, 0)),
-      incomplete: days.filter((d) => d.incomplete).length,
+      name: e.name, number: e.employee_number, days: t.daysWorked, worked: duration(t.workedMin),
+      avg: duration(t.daysWorked ? Math.round(t.workedMin / t.daysWorked) : 0), breaks: duration(t.breakMin),
+      incomplete: t.incompleteDays, schedule: scheduleName ?? 'Sem horário', expected: duration(t.expectedMin),
+      balance: scheduleName ? hours(t.balanceMin) : null, late: t.lateCount, absent: t.absentDays, away: t.absenceDays,
     });
   }
   if (perEmployee.length > 1) {
     const last = resumo.rowCount;
     const total = resumo.addRow({ name: 'Total' });
-    for (const col of ['C', 'D', 'F', 'G']) total.getCell(col).value = { formula: `SUM(${col}2:${col}${last})` };
+    for (const col of ['C', 'D', 'F', 'G', 'I', 'J', 'K', 'L', 'M']) total.getCell(col).value = { formula: `SUM(${col}2:${col}${last})` };
     total.font = { bold: true };
     total.border = { top: { style: 'thin' } };
   }
@@ -85,13 +93,15 @@ router.get('/reports/export.xlsx', requireAuth, async (req, res) => {
   const fmt = (k) => excelDay(k).toLocaleDateString('pt-PT', { timeZone: 'UTC' });
   resumo.addRow([`Período: ${fmt(from)} a ${fmt(to)}`]).font = { italic: true, color: { argb: 'FF6B7083' } };
   resumo.addRow(['Dias "Incompleto" (sem saída) não contam horas até serem corrigidos.']).font = { italic: true, color: { argb: 'FF6B7083' } };
+  resumo.addRow(['Saldo = horas trabalhadas − previstas, só em dias já terminados. Falta = dia de trabalho sem picagens nem ausência registada.']).font = { italic: true, color: { argb: 'FF6B7083' } };
 
   // 2) Por dia
   const porDia = wb.addWorksheet('Por dia');
   styleSheet(porDia, [
     ['Funcionário', 'name', 26], ['Nº', 'number', 9], ['Data', 'date', 12, 'dd/mm/yyyy'], ['Dia', 'weekday', 11],
     ['Entrada', 'in', 10, 'hh:mm'], ['Saída', 'out', 10, 'hh:mm'], ['Pausas', 'breaks', 10, '[h]:mm'],
-    ['Horas', 'worked', 10, '[h]:mm'], ['Estado', 'status', 13], ['Corrigido', 'corrected', 11],
+    ['Horas', 'worked', 10, '[h]:mm'], ['Horário', 'schedule', 13], ['Previsto', 'expected', 10, '[h]:mm'],
+    ['Saldo (h)', 'balance', 10, HOURS], ['Atraso (min)', 'late', 12, '0'], ['Estado', 'status', 16], ['Corrigido', 'corrected', 11],
   ]);
   for (const { e, days } of perEmployee) {
     for (const d of days) {
@@ -99,9 +109,11 @@ router.get('/reports/export.xlsx', requireAuth, async (req, res) => {
         name: e.name, number: e.employee_number, date: excelDay(d.date), weekday: weekday(d.date),
         in: d.firstIn ? excelDateTime(d.firstIn) : null, out: d.lastOut && !d.ongoing ? excelDateTime(d.lastOut) : null,
         breaks: duration(d.breakMin), worked: duration(d.workedMin), status: STATUS(d),
+        schedule: d.schedule ? `${d.schedule.start}–${d.schedule.end}` : '', expected: duration(d.expectedMin),
+        balance: hours(d.balanceMin), late: d.lateMin || null,
         corrected: d.punches.some((p) => p.edited || p.manual) ? 'Sim' : '',
       });
-      if (d.incomplete) row.getCell('status').font = { color: { argb: 'FFB42318' }, bold: true };
+      if (d.incomplete || d.absent) row.getCell('status').font = { color: { argb: 'FFB42318' }, bold: true };
     }
   }
 
