@@ -1,9 +1,40 @@
 import { DatabaseSync } from 'node:sqlite';
-import { mkdirSync } from 'node:fs';
-import { dirname } from 'node:path';
+import { copyFileSync, existsSync, mkdirSync, renameSync, rmSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 
-const DB_PATH = process.env.DB_PATH || './data/pickme.db';
+export const DB_PATH = process.env.DB_PATH || './data/pickme.db';
 mkdirSync(dirname(DB_PATH), { recursive: true });
+
+// Repor uma cópia de segurança: coloque o ficheiro em <pasta da base de dados>/restore.db e reinicie o serviço.
+// A base de dados atual é guardada em backups/pickme-antes-de-repor-<data>.db antes de ser substituída.
+const RESTORE_PATH = join(dirname(DB_PATH), 'restore.db');
+if (existsSync(RESTORE_PATH)) {
+  let ok = false;
+  try {
+    const check = new DatabaseSync(RESTORE_PATH, { readOnly: true });
+    ok = Object.values(check.prepare('PRAGMA integrity_check').get())[0] === 'ok'
+      && !!check.prepare("SELECT 1 FROM sqlite_master WHERE name = 'employees'").get();
+    check.close();
+  } catch {
+    ok = false; // não é um ficheiro SQLite
+  }
+  if (!ok) {
+    console.error('*** restore.db ignorado: não é uma cópia válida da Pickme ***');
+    renameSync(RESTORE_PATH, `${RESTORE_PATH}.invalido`);
+  } else {
+    if (existsSync(DB_PATH)) {
+      const dir = join(dirname(DB_PATH), 'backups');
+      mkdirSync(dir, { recursive: true });
+      const keep = new DatabaseSync(DB_PATH);
+      keep.exec(`VACUUM INTO '${join(dir, `pickme-antes-de-repor-${Date.now()}.db`).replace(/'/g, "''")}'`);
+      keep.close();
+    }
+    for (const ext of ['', '-wal', '-shm']) rmSync(DB_PATH + ext, { force: true });
+    copyFileSync(RESTORE_PATH, DB_PATH);
+    rmSync(RESTORE_PATH);
+    console.log('*** Cópia de segurança reposta a partir de restore.db ***');
+  }
+}
 
 export const db = new DatabaseSync(DB_PATH);
 db.exec(`

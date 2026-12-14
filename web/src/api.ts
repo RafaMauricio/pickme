@@ -147,7 +147,10 @@ export type Dashboard = {
   };
   week: { date: string; workedMin: number }[];
   weekAverageMin: number;
-  alerts: { incidents: { employee: Ref; date: string }[]; longShifts: { employee: Ref; workedMin: number }[]; notPunched: Ref[] };
+  alerts: {
+    incidents: { employee: Ref; date: string }[]; longShifts: { employee: Ref; workedMin: number }[]; notPunched: Ref[];
+    backup: { lastAt: string | null; stale: boolean; remoteFailed: boolean; remoteConfigured: boolean };
+  };
   todayRows: {
     employee: Ref; location: string | null; firstIn: string | null; lastOut: string | null;
     breakMin: number; workedMin: number; status: 'servico' | 'pausa' | 'terminado' | 'incompleto'; lastAt: string;
@@ -156,17 +159,33 @@ export type Dashboard = {
 export const dashboardApi = { get: () => request<Dashboard>('/dashboard') };
 
 // Descarrega o Excel (precisa do token, por isso não pode ser um link simples)
-export async function downloadExcel(from: string, to: string, employeeId?: number) {
+export function downloadExcel(from: string, to: string, employeeId?: number) {
+  return downloadFile(`/reports/export.xlsx?from=${from}&to=${to}${employeeId ? `&employeeId=${employeeId}` : ''}`, `pickme-horas-${from}_a_${to}.xlsx`);
+}
+
+
+export type BackupInfo = {
+  backups: { name: string; size: number; createdAt: string; manual: boolean }[];
+  keep: number;
+  remote: { configured: false } | { configured: true; bucket: string; at: string | null; ok: boolean | null; error: string | null; file: string | null };
+};
+export const backupsApi = {
+  list: () => request<BackupInfo>('/backups'),
+  create: () => request<{ name: string; employees: number; punches: number }>('/backups', { method: 'POST' }),
+  download: (name: string) => downloadFile(`/backups/${encodeURIComponent(name)}`, name),
+};
+
+// Descarrega um ficheiro protegido (com o token de sessão)
+export async function downloadFile(path: string, fallbackName: string) {
   const token = tokenStore.get();
-  const res = await fetch(`${API_URL}/reports/export.xlsx?from=${from}&to=${to}${employeeId ? `&employeeId=${employeeId}` : ''}`, {
-    headers: token ? { Authorization: `Bearer ${token}` } : {},
-  }).catch(() => { throw new Error('Sem ligação ao servidor'); });
+  const res = await fetch(`${API_URL}${path}`, { headers: token ? { Authorization: `Bearer ${token}` } : {} })
+    .catch(() => { throw new Error('Sem ligação ao servidor'); });
   if (!res.ok) {
     const data = await res.json().catch(() => ({}));
-    throw new Error(data.error ?? 'Não foi possível exportar');
+    throw new Error(data.error ?? 'Não foi possível descarregar');
   }
   const blob = await res.blob();
-  const name = res.headers.get('Content-Disposition')?.match(/filename="(.+)"/)?.[1] ?? `pickme-horas-${from}_a_${to}.xlsx`;
+  const name = res.headers.get('Content-Disposition')?.match(/filename="(.+)"/)?.[1] ?? fallbackName;
   const url = URL.createObjectURL(blob);
   const a = Object.assign(document.createElement('a'), { href: url, download: name });
   document.body.appendChild(a);

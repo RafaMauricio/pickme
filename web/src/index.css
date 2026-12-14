@@ -364,3 +364,16 @@ button.small-btn { padding: 8px 12px; font-size: 14px; }
 .tc-right strong { font-variant-numeric: tabular-nums; }
 
 .export-btn { display: inline-flex; align-items: center; gap: 8px; padding: 10px 14px; font-size: 14px; }
+
+/* Cópias de segurança */
+.backup-status { display: flex; flex-direction: column; gap: 10px; }
+.bs { display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; border-radius: 12px; }
+.bs svg { flex-shrink: 0; margin-top: 2px; }
+.bs strong { display: block; font-size: 14px; }
+.bs small { display: block; font-size: 13px; opacity: .85; margin-top: 2px; }
+.bs.good { background: #e5f6ea; color: #166534; }
+.bs.warn { background: #fff3df; color: #92400e; }
+.bs.bad { background: #fdecec; color: #b42318; }
+.actions button svg { vertical-align: -3px; margin-right: 4px; }
+.backups li { gap: 10px; }
+.backups li .push { margin-left: auto; }

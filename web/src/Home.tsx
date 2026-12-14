@@ -62,7 +62,7 @@ export function Home({ employee, onLogout }: { employee: Employee; onLogout: () 
 
         <main className={`content${isAdmin && tab === 'inicio' ? ' wide' : ''}`}>
           {tab === 'inicio' && (isAdmin
-            ? <AdminDashboard me={employee} onShowHistory={() => go('historico')} onOpenEmployee={(id) => go('historico', id)} />
+            ? <AdminDashboard me={employee} onShowHistory={() => go('historico')} onOpenEmployee={(id) => go('historico', id)} onShowBackups={() => go('perfil')} />
             : <PunchHome employee={employee} onShowHistory={() => go('historico')} />)}
           {tab === 'historico' && <History key={historyFor ?? 'x'} me={employee} initialEmployeeId={historyFor} />}
           {tab === 'funcionarios' && <EmployeesAdmin me={employee} />}

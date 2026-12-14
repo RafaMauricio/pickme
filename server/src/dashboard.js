@@ -3,6 +3,7 @@ import { Router } from 'express';
 import { db } from './db.js';
 import { requireAuth } from './auth.js';
 import { computeDays, dayKey } from './reports.js';
+import { backupStatus } from './backup.js';
 
 const LONG_SHIFT_MIN = 10 * 60; // turno aberto há mais de 10h → provavelmente esqueceu-se da saída
 const INCIDENT_DAYS = 14;
@@ -72,7 +73,7 @@ router.get('/dashboard', requireAuth, (req, res) => {
     },
     week,
     weekAverageMin: pastWorked.length ? Math.round(pastWorked.reduce((s, d) => s + d.workedMin, 0) / pastWorked.length) : 0,
-    alerts: { incidents: incidents.slice(0, 20), longShifts, notPunched },
+    alerts: { incidents: incidents.slice(0, 20), longShifts, notPunched, backup: backupStatus() },
     todayRows,
   });
 });

@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { api, type Employee } from './api';
 import { Icon } from './Icons';
+import { Backups } from './Backups';
 
 export function Profile({ employee, onLogout }: { employee: Employee; onLogout: () => void }) {
   const [current, setCurrent] = useState('');
@@ -45,6 +46,8 @@ export function Profile({ employee, onLogout }: { employee: Employee; onLogout: 
         {msg && <p className={msg.kind === 'ok' ? 'success' : 'error'}>{msg.text}</p>}
         <button disabled={saving}>{saving ? 'A guardar…' : 'Guardar'}</button>
       </form>
+
+      {employee.role === 'admin' && <Backups />}
 
       <button className="logout-btn" onClick={onLogout}><Icon name="logout" size={20} /> Terminar sessão</button>
     </>

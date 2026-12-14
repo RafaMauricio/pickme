@@ -135,6 +135,38 @@ No **Histórico**, botão **Exportar Excel** (exporta o período e a pessoa/equi
 
 As horas são valores de tempo do Excel (`[h]:mm`) — dá para somar e fazer contas. Funcionários só exportam as suas horas.
 
+## Fase 8 — Cópias de segurança ✅
+
+- **Automáticas, todos os dias**: cópia consistente da base de dados (`VACUUM INTO`), verificada (`integrity_check`),
+  guardada em `/data/backups` — mantém as últimas 14 (`BACKUP_KEEP`)
+- **Admin → Perfil → Cópias de segurança**: estado, "Criar cópia agora", descarregar qualquer cópia
+- **Alerta no painel** se não houver cópia há mais de 48h ou se o envio externo falhar
+- **Cópia externa (opcional, recomendado)**: cada cópia é enviada para um armazenamento S3 compatível
+
+### Configurar a cópia externa (Cloudflare R2 — grátis até 10 GB)
+1. Em dash.cloudflare.com → **R2** → *Create bucket* (ex.: `pickme-backups`)
+2. R2 → *Manage API tokens* → *Create API token* com permissão **Object Read & Write** só nesse bucket
+3. No Render → serviço `pickme` → **Environment**, adicionar:
+
+| Variável | Valor |
+|---|---|
+| `BACKUP_S3_BUCKET` | `pickme-backups` |
+| `BACKUP_S3_ENDPOINT` | `https://<ACCOUNT_ID>.r2.cloudflarestorage.com` |
+| `BACKUP_S3_ACCESS_KEY_ID` | o *Access Key ID* do token |
+| `BACKUP_S3_SECRET_ACCESS_KEY` | o *Secret Access Key* do token |
+
+Também funciona com Backblaze B2 ou AWS S3 (`BACKUP_S3_REGION`, e sem `BACKUP_S3_ENDPOINT` no caso da AWS).
+
+### Repor uma cópia
+1. No Render → serviço → **Shell**:
+   ```bash
+   ls /data/backups
+   cp /data/backups/<ficheiro>.db /data/restore.db
+   ```
+   (ou envie um ficheiro descarregado para `/data/restore.db`)
+2. **Manual Deploy → Restart service**. No arranque, a app verifica o ficheiro, guarda a base de dados atual em
+   `backups/pickme-antes-de-repor-*.db` e repõe a cópia. Um ficheiro inválido é ignorado (fica `restore.db.invalido`).
+
 ## Endereço de produção
 
 https://pickme-2gfg.onrender.com — a app web é **instalável no telemóvel** (Android: menu ⋮ → "Instalar app"; iPhone: Partilhar → "Adicionar ao ecrã principal").

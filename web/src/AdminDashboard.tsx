@@ -15,8 +15,8 @@ const STATUS = {
 } as const;
 const PAGE = 8;
 
-export function AdminDashboard({ me, onOpenEmployee, onShowHistory }: {
-  me: Employee; onOpenEmployee: (id: number) => void; onShowHistory: () => void;
+export function AdminDashboard({ me, onOpenEmployee, onShowHistory, onShowBackups }: {
+  me: Employee; onOpenEmployee: (id: number) => void; onShowHistory: () => void; onShowBackups: () => void;
 }) {
   const [data, setData] = useState<Dashboard | null>(null);
   const [error, setError] = useState('');
@@ -37,7 +37,8 @@ export function AdminDashboard({ me, onOpenEmployee, onShowHistory }: {
   const pct = k.activeEmployees ? Math.round((k.punchedToday / k.activeEmployees) * 100) : 0;
   const pages = Math.max(1, Math.ceil(data.todayRows.length / PAGE));
   const rows = data.todayRows.slice(page * PAGE, page * PAGE + PAGE);
-  const alertCount = (a.incidents.length ? 1 : 0) + (a.longShifts.length ? 1 : 0) + (a.notPunched.length ? 1 : 0);
+  const backupAlert = a.backup.stale || a.backup.remoteFailed;
+  const alertCount = (a.incidents.length ? 1 : 0) + (a.longShifts.length ? 1 : 0) + (a.notPunched.length ? 1 : 0) + (backupAlert ? 1 : 0);
 
   return (
     <div className="dash">
@@ -65,6 +66,15 @@ export function AdminDashboard({ me, onOpenEmployee, onShowHistory }: {
         <div className="card dash-alerts">
           <div className="row-between"><h3>Alertas</h3>{alertCount > 0 && <span className="badge red-badge">{alertCount}</span>}</div>
           {alertCount === 0 && <p className="muted"><Icon name="check" size={18} /> Sem alertas.</p>}
+          {backupAlert && (
+            <div className="alert-item">
+              <span className="kpi-icon red sm"><Icon name="shield" size={18} /></span>
+              <div>
+                <strong>{a.backup.remoteFailed ? 'Falhou a cópia externa' : 'Sem cópia de segurança recente'}</strong>
+                <button className="alert-link" onClick={onShowBackups}>Ver cópias de segurança</button>
+              </div>
+            </div>
+          )}
           {a.incidents.length > 0 && (
             <Alert tone="red" icon="alert" title={`${a.incidents.length} ${a.incidents.length === 1 ? 'dia' : 'dias'} sem saída`}
               items={a.incidents.slice(0, 3).map((i) => ({ id: i.employee.id, text: `${i.employee.name} · ${shortDate(i.date)}` }))}
