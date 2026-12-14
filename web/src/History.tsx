@@ -1,0 +1,213 @@
+import { useEffect, useMemo, useState } from 'react';
+import { employeesApi, reportsApi, type DayHours, type Employee, type SummaryRow, type Totals } from './api';
+
+type Mode = 'semana' | 'mes';
+const key = (d: Date) => d.toLocaleDateString('sv-SE'); // YYYY-MM-DD local
+const fromKey = (k: string) => { const [y, m, d] = k.split('-').map(Number); return new Date(y, m - 1, d); };
+const addDays = (d: Date, n: number) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
+
+export const fmtMin = (m: number) => {
+  const h = Math.floor(m / 60), r = m % 60;
+  return h ? `${h}h${r ? ` ${String(r).padStart(2, '0')}m` : ''}` : `${r}m`;
+};
+const hhmm = (iso: string | null) => (iso ? new Date(iso).toLocaleTimeString('pt-PT', { hour: '2-digit', minute: '2-digit' }) : '—');
+
+function range(mode: Mode, anchor: Date) {
+  if (mode === 'semana') {
+    const monday = addDays(anchor, -((anchor.getDay() + 6) % 7));
+    return { from: monday, to: addDays(monday, 6) };
+  }
+  return { from: new Date(anchor.getFullYear(), anchor.getMonth(), 1), to: new Date(anchor.getFullYear(), anchor.getMonth() + 1, 0) };
+}
+
+function rangeLabel(mode: Mode, from: Date, to: Date) {
+  if (mode === 'mes') {
+    const s = from.toLocaleDateString('pt-PT', { month: 'long', year: 'numeric' });
+    return s.charAt(0).toUpperCase() + s.slice(1);
+  }
+  const f = from.toLocaleDateString('pt-PT', { day: 'numeric', month: 'short' });
+  const t = to.toLocaleDateString('pt-PT', { day: 'numeric', month: 'short', year: 'numeric' });
+  return `${f} – ${t}`;
+}
+
+export function History({ me }: { me: Employee }) {
+  const isAdmin = me.role === 'admin';
+  const [mode, setMode] = useState<Mode>('semana');
+  const [anchor, setAnchor] = useState(() => new Date());
+  const [selected, setSelected] = useState<number | 'team'>(isAdmin ? 'team' : me.id);
+  const [employees, setEmployees] = useState<Employee[]>([]);
+
+  const { from, to } = useMemo(() => range(mode, anchor), [mode, anchor]);
+  const isCurrent = key(from) <= key(new Date()) && key(new Date()) <= key(to);
+
+  useEffect(() => {
+    if (isAdmin) employeesApi.list().then((r) => setEmployees(r.employees)).catch(() => {});
+  }, [isAdmin]);
+
+  const move = (dir: 1 | -1) =>
+    setAnchor((a) => (mode === 'semana' ? addDays(a, 7 * dir) : new Date(a.getFullYear(), a.getMonth() + dir, 1)));
+
+  return (
+    <>
+      <section className="card">
+        <div className="row-between">
+          <div className="segmented">
+            <button className={mode === 'semana' ? 'active' : ''} onClick={() => setMode('semana')}>Semana</button>
+            <button className={mode === 'mes' ? 'active' : ''} onClick={() => setMode('mes')}>Mês</button>
+          </div>
+          {isAdmin && (
+            <select value={selected} onChange={(e) => setSelected(e.target.value === 'team' ? 'team' : Number(e.target.value))}>
+              <option value="team">Toda a equipa</option>
+              {employees.map((e) => <option key={e.id} value={e.id}>{e.name} (Nº {e.employeeNumber})</option>)}
+            </select>
+          )}
+        </div>
+        <div className="period-nav">
+          <button className="secondary icon" onClick={() => move(-1)} aria-label="Anterior">‹</button>
+          <strong>{rangeLabel(mode, from, to)}</strong>
+          <button className="secondary icon" onClick={() => move(1)} aria-label="Seguinte">›</button>
+        </div>
+        {!isCurrent && <button className="link" onClick={() => setAnchor(new Date())}>Voltar a hoje</button>}
+      </section>
+
+      {selected === 'team'
+        ? <TeamSummary from={key(from)} to={key(to)} onPick={setSelected} />
+        : <EmployeeHours employeeId={selected === me.id ? undefined : selected} mode={mode} from={key(from)} to={key(to)} />}
+    </>
+  );
+}
+
+function TotalsCards({ t, days }: { t: Totals; days?: number }) {
+  return (
+    <div className="stats">
+      <div><span>Total trabalhado</span><strong>{fmtMin(t.workedMin)}</strong></div>
+      <div><span>Dias trabalhados</span><strong>{t.daysWorked}</strong></div>
+      <div><span>Média por dia</span><strong>{t.daysWorked ? fmtMin(Math.round(t.workedMin / t.daysWorked)) : '—'}</strong></div>
+      <div><span>Pausas</span><strong>{fmtMin(t.breakMin)}</strong></div>
+      {days === undefined && t.incompleteDays > 0 && <div className="warn"><span>Dias incompletos</span><strong>{t.incompleteDays}</strong></div>}
+    </div>
+  );
+}
+
+function EmployeeHours({ employeeId, mode, from, to }: { employeeId?: number; mode: Mode; from: string; to: string }) {
+  const [data, setData] = useState<{ name: string; days: DayHours[]; totals: Totals } | null>(null);
+  const [error, setError] = useState('');
+  const [open, setOpen] = useState<string | null>(null);
+
+  useEffect(() => {
+    setError('');
+    reportsApi.hours(from, to, employeeId)
+      .then((r) => setData({ name: r.employee.name, days: r.days, totals: r.totals }))
+      .catch((e) => setError(e.message));
+  }, [from, to, employeeId]);
+
+  // Subtotais por semana (segunda a domingo) na vista de mês
+  const weeks = useMemo(() => {
+    if (mode !== 'mes' || !data) return [];
+    const map = new Map<string, number>();
+    for (const d of data.days) {
+      const date = fromKey(d.date);
+      const monday = key(addDays(date, -((date.getDay() + 6) % 7)));
+      map.set(monday, (map.get(monday) ?? 0) + d.workedMin);
+    }
+    return [...map.entries()].map(([monday, min]) => ({ monday, min }));
+  }, [data, mode]);
+
+  if (error) return <p className="error">{error}</p>;
+  if (!data) return <section className="card"><p className="muted">A carregar…</p></section>;
+
+  return (
+    <>
+      <section className="card">
+        {employeeId && <h3>{data.name}</h3>}
+        <TotalsCards t={data.totals} />
+        {weeks.length > 1 && (
+          <div>
+            <p className="muted small">Por semana</p>
+            <ul className="list compact">
+              {weeks.map((w) => (
+                <li key={w.monday}>
+                  <span>Semana de {fromKey(w.monday).toLocaleDateString('pt-PT', { day: 'numeric', month: 'short' })}</span>
+                  <strong className="push">{fmtMin(w.min)}</strong>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+      </section>
+
+      <section className="card">
+        <h3>Por dia</h3>
+        {data.days.length === 0 && <p className="muted">Sem registos neste período.</p>}
+        <ul className="list days">
+          {[...data.days].reverse().map((d) => (
+            <li key={d.date} className="day" onClick={() => setOpen(open === d.date ? null : d.date)}>
+              <div className="day-head">
+                <div>
+                  <strong>{fromKey(d.date).toLocaleDateString('pt-PT', { weekday: 'short', day: 'numeric', month: 'short' })}</strong>
+                  {d.ongoing && <span className="badge">Em curso</span>}
+                  {d.incomplete && <span className="badge warn-badge" title="Falta registar a saída">Incompleto</span>}
+                  <div className="muted small">
+                    {hhmm(d.firstIn)} → {d.ongoing ? 'agora' : hhmm(d.lastOut)}{d.breakMin ? ` · pausa ${fmtMin(d.breakMin)}` : ''}
+                  </div>
+                </div>
+                <strong className="push hours">{fmtMin(d.workedMin)}</strong>
+              </div>
+              {open === d.date && (
+                <ul className="punch-detail">
+                  {d.punches.map((p) => (
+                    <li key={p.id}><span className="time">{hhmm(p.at)}</span> {p.label}
+                      <span className="muted small"> · {p.locationName} · {p.distanceM} m · {p.source === 'mobile' ? 'telemóvel' : 'web'}</span></li>
+                  ))}
+                </ul>
+              )}
+            </li>
+          ))}
+        </ul>
+        {data.days.some((d) => d.incomplete) && (
+          <p className="muted small">"Incompleto": falta registar a saída. As horas desse turno não são contadas até ser corrigido.</p>
+        )}
+      </section>
+    </>
+  );
+}
+
+function TeamSummary({ from, to, onPick }: { from: string; to: string; onPick: (id: number) => void }) {
+  const [rows, setRows] = useState<SummaryRow[] | null>(null);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    setError('');
+    reportsApi.summary(from, to).then((r) => setRows(r.rows)).catch((e) => setError(e.message));
+  }, [from, to]);
+
+  if (error) return <p className="error">{error}</p>;
+  if (!rows) return <section className="card"><p className="muted">A carregar…</p></section>;
+  const total = rows.reduce((s, r) => s + r.workedMin, 0);
+
+  return (
+    <section className="card">
+      <div className="row-between">
+        <h3>Equipa</h3>
+        <span className="muted">Total: <strong>{fmtMin(total)}</strong></span>
+      </div>
+      <div className="table-wrap">
+        <table className="table">
+          <thead><tr><th>Funcionário</th><th>Horas</th><th>Dias</th><th>Média/dia</th><th>Incompletos</th></tr></thead>
+          <tbody>
+            {rows.map((r) => (
+              <tr key={r.employee.id} onClick={() => onPick(r.employee.id)} title="Ver detalhe">
+                <td><strong>{r.employee.name}</strong><div className="muted small">Nº {r.employee.employeeNumber}</div></td>
+                <td>{fmtMin(r.workedMin)}</td>
+                <td>{r.daysWorked}</td>
+                <td>{r.daysWorked ? fmtMin(Math.round(r.workedMin / r.daysWorked)) : '—'}</td>
+                <td>{r.incompleteDays ? <span className="badge warn-badge">{r.incompleteDays}</span> : '—'}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p className="muted small">Clique num funcionário para ver o detalhe por dia.</p>
+    </section>
+  );
+}

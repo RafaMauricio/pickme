@@ -81,3 +81,33 @@ button.danger { background: #d93f3f; }
 .badge.grey { background: #eceef3; color: var(--muted); }
 .credentials { border: 2px solid #1b873f; }
 code { background: #f1f2f7; padding: 2px 6px; border-radius: 6px; font-size: 15px; }
+
+/* ---- Histórico ---- */
+.segmented { display: inline-flex; background: #eef0f6; border-radius: 10px; padding: 3px; }
+.segmented button { background: none; color: var(--muted); padding: 8px 16px; border-radius: 8px; }
+.segmented button.active { background: #fff; color: var(--text); box-shadow: 0 1px 4px rgba(31, 35, 51, 0.1); }
+select { font: inherit; padding: 8px 12px; border: 1px solid #d6d8e3; border-radius: 10px; background: #fff; max-width: 100%; }
+.period-nav { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.period-nav strong { font-size: 18px; text-align: center; }
+button.icon { width: 44px; height: 44px; padding: 0; font-size: 24px; line-height: 1; }
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; }
+.stats div { background: #f6f7fb; border-radius: 12px; padding: 12px 14px; display: flex; flex-direction: column; gap: 4px; }
+.stats span { font-size: 13px; color: var(--muted); }
+.stats strong { font-size: 22px; font-variant-numeric: tabular-nums; }
+.stats .warn { background: #fff4e0; }
+.push { margin-left: auto; }
+.list.compact li { padding: 6px 0; }
+.day { cursor: pointer; flex-direction: column; align-items: stretch !important; }
+.day-head { display: flex; align-items: center; gap: 12px; width: 100%; }
+.day-head .badge { margin-left: 8px; }
+.day-head .muted { margin-left: 0 !important; }
+.hours { font-size: 18px; font-variant-numeric: tabular-nums; }
+.warn-badge { background: #fff4e0; color: #b26a00; }
+.punch-detail { list-style: none; margin: 8px 0 0; padding: 8px 12px; background: #f6f7fb; border-radius: 10px; display: flex; flex-direction: column; gap: 6px; }
+.punch-detail .time { font-weight: 600; font-variant-numeric: tabular-nums; }
+.table-wrap { overflow-x: auto; }
+.table { width: 100%; border-collapse: collapse; font-size: 15px; }
+.table th { text-align: left; font-size: 13px; color: var(--muted); font-weight: 500; padding: 8px; border-bottom: 1px solid #eef0f5; }
+.table td { padding: 10px 8px; border-bottom: 1px solid #eef0f5; font-variant-numeric: tabular-nums; }
+.table tbody tr { cursor: pointer; }
+.table tbody tr:hover { background: #f8f9fd; }

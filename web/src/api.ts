@@ -103,3 +103,17 @@ export const employeesApi = {
   resetPassword: (id: number) =>
     request<{ temporaryPassword: string }>(`/employees/${id}/reset-password`, { method: 'POST' }),
 };
+
+export type DayHours = {
+  date: string; workedMin: number; breakMin: number; firstIn: string | null; lastOut: string | null;
+  incomplete: boolean; ongoing: boolean; punches: Punch[];
+};
+export type Totals = { workedMin: number; breakMin: number; daysWorked: number; incompleteDays: number };
+export type SummaryRow = Totals & { employee: { id: number; name: string; employeeNumber: string; active: boolean } };
+
+export const reportsApi = {
+  hours: (from: string, to: string, employeeId?: number) =>
+    request<{ employee: { id: number; name: string; employeeNumber: string }; days: DayHours[]; totals: Totals }>(
+      `/reports/hours?from=${from}&to=${to}${employeeId ? `&employeeId=${employeeId}` : ''}`),
+  summary: (from: string, to: string) => request<{ rows: SummaryRow[] }>(`/reports/summary?from=${from}&to=${to}`),
+};

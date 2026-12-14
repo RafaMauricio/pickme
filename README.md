@@ -78,6 +78,24 @@ docker run -p 4000:4000 -v pickme-data:/data -e JWT_SECRET=... -e ADMIN_PASSWORD
 ```
 Depois, na app de telemóvel, defina `EXPO_PUBLIC_API_URL` com o endereço público.
 
+## Fase 4 — Histórico e horas ✅
+
+- Separador **Histórico** para todos: vista por **semana** ou **mês**, com navegação para trás/para a frente
+- Totais: horas trabalhadas, dias trabalhados, média por dia e tempo de pausa; no mês, subtotais por semana
+- Lista por dia (entrada → saída, pausa, total) com o detalhe de cada picagem ao tocar no dia
+- Regras de cálculo (`server/src/reports.js`, testadas em `server/test/`):
+  - horas = entrada → início de pausa + fim de pausa → saída
+  - um turno conta para o **dia da entrada** (turnos noturnos que passam a meia-noite)
+  - turno sem saída de um dia anterior → **Incompleto**, não conta horas
+  - turno de hoje ainda aberto → **Em curso**, conta até agora
+- **Admin:** resumo de toda a equipa (horas, dias, média, incompletos) e detalhe de qualquer funcionário
+- Os funcionários só podem ver as suas próprias horas
+
+| Método | Rota                | Descrição |
+|--------|---------------------|-----------|
+| GET    | `/reports/hours`    | `?from=AAAA-MM-DD&to=AAAA-MM-DD[&employeeId=]` → dias e totais |
+| GET    | `/reports/summary`  | (admin) `?from&to` → totais por funcionário |
+
 ## Endereço de produção
 
 https://pickme-2gfg.onrender.com — a app web é **instalável no telemóvel** (Android: menu ⋮ → "Instalar app"; iPhone: Partilhar → "Adicionar ao ecrã principal").
