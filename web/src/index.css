@@ -427,3 +427,50 @@ button.small-btn { padding: 8px 12px; font-size: 14px; }
   .sched-row input[type='time'], .sched-row input[type='number'] { padding: 8px 6px; font-size: 15px; }
   .sched-row input[type='time']::-webkit-calendar-picker-indicator { display: none; }
 }
+
+/* ---- Calendário ---- */
+.cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
+.cal-wd { font-size: 12px; color: var(--muted); text-align: center; padding-bottom: 2px; }
+.cal-day {
+  position: relative; display: flex; flex-direction: column; align-items: flex-start; justify-content: space-between;
+  min-height: 62px; padding: 6px 7px; border-radius: 10px; border: 1px solid #e6e8f0; background: #fff; color: var(--text);
+  text-align: left; font-weight: 400; cursor: pointer;
+}
+.cal-day:hover { filter: brightness(0.97); }
+.cal-n { font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.cal-t { font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.cal-day.today { outline: 2px solid var(--brand); outline-offset: 1px; }
+.cal-late, .sw-late { position: absolute; top: 7px; right: 7px; width: 8px; height: 8px; border-radius: 50%; background: #d97706; }
+.k-trabalho { background: #fff; }
+.k-sem { background: #f6f7fb; color: #9aa0b2; border-color: transparent; }
+.k-folga { background: #e3f5e9; border-color: #c4e8d1; color: #13703a; }
+.k-ferias { background: #f0e9fd; border-color: #ddd0f8; color: #6b3fb8; }
+.k-feriado { background: #eaf0ff; border-color: #d3dffc; color: var(--brand); }
+.k-baixa { background: #fdecec; border-color: #f8d3d3; color: #b42318; }
+.k-falta_justificada, .k-outro { background: #fff4e0; border-color: #f7e0b5; color: #b26a00; }
+.cal-day.falta { border: 2px solid #e5383b; color: #b42318; }
+.cal-day.k-trabalho .cal-t { color: var(--muted); }
+.cal-day.falta .cal-t { color: #b42318; }
+.cal-legend { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 12px; font-size: 13px; color: var(--muted); }
+.cal-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.cal-legend .sw { width: 14px; height: 14px; border-radius: 4px; border: 1px solid #e6e8f0; display: inline-block; }
+.cal-legend .sw.falta { border: 2px solid #e5383b; background: #fff; }
+.cal-legend .sw-late { position: static; display: inline-block; }
+/* Badges iguais às cores do calendário */
+.badge.abs-folga { background: #e3f5e9; color: #13703a; }
+.badge.abs-ferias { background: #f0e9fd; color: #6b3fb8; }
+@media (max-width: 860px) {
+  .cal-grid { gap: 4px; }
+  .cal-day { min-height: 52px; padding: 5px; border-radius: 8px; }
+  .cal-n { font-size: 13px; }
+  .cal-t { font-size: 10.5px; }
+  .cal-late { top: 5px; right: 5px; width: 7px; height: 7px; }
+}
+.cal-grid { grid-template-columns: repeat(7, minmax(0, 1fr)); }
+.cal-day { min-width: 0; }
+@media (max-width: 860px) { .cal-t { font-size: 10px; letter-spacing: -0.2px; } }
+@media (max-width: 860px) {
+  .cal-grid { gap: 3px; }
+  .cal-day { padding: 5px 2px 5px 4px; }
+  .cal-t { font-size: 9.5px; letter-spacing: -0.3px; text-overflow: clip; }
+}

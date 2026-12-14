@@ -102,6 +102,29 @@ export function computeCalendar(employeeId, fromStr, toStr, { now = new Date() }
   return { days, scheduleName: emp?.schedule_name ?? null, hasSchedule: !!sched };
 }
 
+// Plano de cada dia do período (para o calendário): trabalho, folga semanal, ou o tipo de ausência
+export function planFor(employeeId, fromStr, toStr) {
+  const from = parseDay(fromStr), to = parseDay(toStr);
+  if (!from || !to || to < from || (to - from) / 86400000 > 400) throw Object.assign(new Error('Período inválido'), { status: 400 });
+  const emp = db.prepare(`SELECT e.schedule_from, s.days_json FROM employees e LEFT JOIN schedules s ON s.id = e.schedule_id WHERE e.id = ?`).get(employeeId);
+  const sched = emp?.days_json ? JSON.parse(emp.days_json) : null;
+  const since = emp?.schedule_from ?? '9999-12-31';
+  const absences = absencesFor(employeeId, fromStr, toStr);
+  const out = [];
+  for (let d = from; d <= to; d = addDays(d, 1)) {
+    const date = dayKey(d);
+    const a = absences.find((x) => x.date_from <= date && x.date_to >= date);
+    const s = sched && date >= since ? sched[d.getDay()] ?? null : undefined; // undefined = ainda sem horário
+    const kind = a ? a.type : s === undefined ? 'sem' : s ? 'trabalho' : 'folga';
+    out.push({
+      date, kind,
+      label: a ? (a.note && a.employee_id == null ? a.note : ABSENCE_LABELS[a.type]) : kind === 'folga' ? 'Folga' : kind === 'trabalho' ? `${s.start}–${s.end}` : '',
+      note: a?.note ?? null,
+    });
+  }
+  return out;
+}
+
 export const calendarTotals = (days, today = dayKey(new Date())) => ({
   workedMin: days.reduce((s, d) => s + d.workedMin, 0),
   breakMin: days.reduce((s, d) => s + d.breakMin, 0),

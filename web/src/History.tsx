@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Icon } from './Icons';
 import { AuditLog, CorrectionForm, PunchMeta, suggestType } from './Corrections';
-import { downloadExcel, employeesApi, reportsApi, type DayHours, type Employee, type Punch, type SummaryRow, type Totals } from './api';
+import { PlanCalendar } from './Calendar';
+import { downloadExcel, employeesApi, reportsApi, type DayHours, type Employee, type PlanDay, type Punch, type SummaryRow, type Totals } from './api';
 
 type Mode = 'semana' | 'mes';
 const key = (d: Date) => d.toLocaleDateString('sv-SE'); // YYYY-MM-DD local
@@ -138,7 +139,7 @@ type Editing =
 function EmployeeHours({ employeeId, targetId, canEdit, mode, from, to }: {
   employeeId?: number; targetId: number; canEdit: boolean; mode: Mode; from: string; to: string;
 }) {
-  const [data, setData] = useState<{ name: string; days: DayHours[]; totals: Totals; scheduleName: string | null; hasSchedule: boolean; bankMin: number | null } | null>(null);
+  const [data, setData] = useState<{ name: string; days: DayHours[]; totals: Totals; scheduleName: string | null; hasSchedule: boolean; bankMin: number | null; plan: PlanDay[] } | null>(null);
   const [error, setError] = useState('');
   const [open, setOpen] = useState<string | null>(null);
   const [editing, setEditing] = useState<Editing | null>(null);
@@ -147,7 +148,7 @@ function EmployeeHours({ employeeId, targetId, canEdit, mode, from, to }: {
   useEffect(() => {
     setError('');
     reportsApi.hours(from, to, employeeId)
-      .then((r) => setData({ name: r.employee.name, days: r.days, totals: r.totals, scheduleName: r.employee.scheduleName, hasSchedule: r.hasSchedule, bankMin: r.bankMin }))
+      .then((r) => setData({ name: r.employee.name, days: r.days, totals: r.totals, scheduleName: r.employee.scheduleName, hasSchedule: r.hasSchedule, bankMin: r.bankMin, plan: r.plan ?? [] }))
       .catch((e) => setError(e.message));
   }, [from, to, employeeId, version]);
 
@@ -199,6 +200,17 @@ function EmployeeHours({ employeeId, targetId, canEdit, mode, from, to }: {
         )}
       </section>
 
+      {data.hasSchedule || data.plan.some((p) => p.kind !== 'sem') ? (
+        <section className="card">
+          <h3>Calendário</h3>
+          <PlanCalendar plan={data.plan} days={data.days} onPick={(date) => {
+            if (!data.days.some((d) => d.date === date)) return;
+            setOpen(date);
+            setTimeout(() => document.getElementById(`day-${date}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 50);
+          }} />
+        </section>
+      ) : null}
+
       <section className="card">
         <div className="row-between">
           <h3>Por dia</h3>
@@ -211,7 +223,7 @@ function EmployeeHours({ employeeId, targetId, canEdit, mode, from, to }: {
         {data.days.length === 0 && <p className="muted">Sem registos neste período.</p>}
         <ul className="list days">
           {[...data.days].reverse().map((d) => (
-            <li key={d.date} className="day" onClick={() => setOpen(open === d.date ? null : d.date)}>
+            <li key={d.date} id={`day-${d.date}`} className="day" onClick={() => setOpen(open === d.date ? null : d.date)}>
               <div className="day-head">
                 <div>
                   <strong>{fromKey(d.date).toLocaleDateString('pt-PT', { weekday: 'short', day: 'numeric', month: 'short' })}</strong>

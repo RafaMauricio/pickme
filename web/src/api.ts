@@ -123,8 +123,10 @@ export type Totals = {
 export type SummaryRow = Totals & { employee: { id: number; name: string; employeeNumber: string; active: boolean; scheduleName: string | null } };
 export type HoursReport = {
   employee: { id: number; name: string; employeeNumber: string; scheduleName: string | null };
-  days: DayHours[]; totals: Totals; hasSchedule: boolean; bankMin: number | null;
+  days: DayHours[]; totals: Totals; hasSchedule: boolean; bankMin: number | null; plan: PlanDay[];
 };
+export type PlanKind = 'trabalho' | 'folga' | 'sem' | 'feriado' | 'ferias' | 'baixa' | 'falta_justificada' | 'outro';
+export type PlanDay = { date: string; kind: PlanKind; label: string; note: string | null };
 
 export const reportsApi = {
   hours: (from: string, to: string, employeeId?: number) =>

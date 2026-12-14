@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { db } from './db.js';
 import { requireAuth } from './auth.js';
 import { publicPunch } from './punches.js';
-import { computeCalendar, calendarTotals, bankBalance } from './schedules.js';
+import { computeCalendar, calendarTotals, bankBalance, planFor } from './schedules.js';
 
 // Turnos podem atravessar a meia-noite: vamos buscar picagens desde algumas horas antes do início do período
 const LOOKBACK_MS = 16 * 60 * 60 * 1000;
@@ -131,6 +131,7 @@ router.get('/reports/hours', handle((req, res) => {
   res.json({
     employee: { id: emp.id, name: emp.name, employeeNumber: emp.employee_number, scheduleName },
     days, totals: calendarTotals(days), hasSchedule, bankMin: hasSchedule ? bankBalance(emp.id) : null,
+    plan: planFor(emp.id, req.query.from, req.query.to),
   });
 }));
 

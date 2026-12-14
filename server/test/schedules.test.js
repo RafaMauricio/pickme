@@ -6,7 +6,7 @@ import { join } from 'node:path';
 process.env.TZ = 'Europe/Lisbon';
 process.env.DB_PATH = join(tmpdir(), `pickme-sched-test-${process.pid}.db`);
 const { db } = await import('../src/db.js');
-const { computeCalendar, calendarTotals, portugueseHolidays, expectedOf, bankBalance } = await import('../src/schedules.js');
+const { computeCalendar, calendarTotals, portugueseHolidays, expectedOf, bankBalance, planFor } = await import('../src/schedules.js');
 
 let emp;
 const NOW = new Date('2026-11-13T12:00'); // sexta, 13 nov, meio-dia
@@ -114,4 +114,15 @@ test('feriados nacionais: Páscoa, Sexta-feira Santa e Corpo de Deus', () => {
   assert.equal(h['Sexta-feira Santa'], '2026-04-03');
   assert.equal(h['Corpo de Deus'], '2026-06-04');
   assert.equal(portugueseHolidays(2027).length, 13);
+});
+
+test('calendário: trabalho, folga semanal, férias, feriado e dias antes do horário', () => {
+  const kinds = Object.fromEntries(planFor(emp, '2026-11-01', '2026-11-10').map((d) => [d.date, d.kind]));
+  assert.equal(kinds['2026-11-01'], 'sem');       // domingo antes de o horário contar
+  assert.equal(kinds['2026-11-02'], 'trabalho');
+  assert.equal(kinds['2026-11-05'], 'ferias');
+  assert.equal(kinds['2026-11-07'], 'folga');     // sábado
+  assert.equal(kinds['2026-11-08'], 'folga');     // domingo
+  assert.equal(kinds['2026-11-10'], 'feriado');
+  assert.equal(planFor(emp, '2026-11-10', '2026-11-10')[0].label, 'Teste');
 });

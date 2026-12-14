@@ -178,6 +178,7 @@ No separador **Horários** (admin):
 A app calcula por dia: **previsto**, **atraso** (entrada mais de `LATE_TOLERANCE_MIN` = 10 min depois da hora),
 **falta** (dia de trabalho sem picagens nem ausência), e **saldo** = trabalhado − previsto (só em dias terminados;
 trabalho em dias sem horário ou feriados conta todo como extra). O **banco de horas** é o saldo acumulado desde a data "desde".
+No **Histórico** há um **calendário** com uma cor por tipo de dia (trabalho, folga, férias, feriado, baixa) e faltas e atrasos assinalados.
 Aparece no histórico, no ecrã de picagem, nos alertas do painel e no Excel (colunas Horário, Previsto, Saldo, Atrasos, Faltas).
 
 | Método | Rota | Descrição |
