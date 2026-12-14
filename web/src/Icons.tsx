@@ -14,6 +14,7 @@ const paths: Record<string, string> = {
   check: 'M5 12.5l4.5 4.5L19 7',
   alert: 'M12 3 2 20h20z M12 10v4 M12 17h.01',
   chevron: 'M9 6l6 6-6 6',
+  download: 'M12 4v11 M7.5 10.5 12 15l4.5-4.5 M5 19h14',
   key: 'M14.5 9.5a4.5 4.5 0 1 1-9 0 4.5 4.5 0 0 1 9 0z M13.2 12.7 21 20.5 M17.5 17l2-2',
 };
 

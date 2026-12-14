@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
+import { Icon } from './Icons';
 import { AuditLog, CorrectionForm, PunchMeta, suggestType } from './Corrections';
-import { employeesApi, reportsApi, type DayHours, type Employee, type Punch, type SummaryRow, type Totals } from './api';
+import { downloadExcel, employeesApi, reportsApi, type DayHours, type Employee, type Punch, type SummaryRow, type Totals } from './api';
 
 type Mode = 'semana' | 'mes';
 const key = (d: Date) => d.toLocaleDateString('sv-SE'); // YYYY-MM-DD local
@@ -45,6 +46,20 @@ export function History({ me, initialEmployeeId }: { me: Employee; initialEmploy
     if (isAdmin) employeesApi.list().then((r) => setEmployees(r.employees)).catch(() => {});
   }, [isAdmin]);
 
+  const [exporting, setExporting] = useState(false);
+  const [exportError, setExportError] = useState('');
+  async function exportExcel() {
+    setExporting(true);
+    setExportError('');
+    try {
+      await downloadExcel(key(from), key(to), selected === 'team' || selected === me.id ? undefined : selected);
+    } catch (e) {
+      setExportError((e as Error).message);
+    } finally {
+      setExporting(false);
+    }
+  }
+
   const move = (dir: 1 | -1) =>
     setAnchor((a) => (mode === 'semana' ? addDays(a, 7 * dir) : new Date(a.getFullYear(), a.getMonth() + dir, 1)));
 
@@ -68,7 +83,14 @@ export function History({ me, initialEmployeeId }: { me: Employee; initialEmploy
           <strong>{rangeLabel(mode, from, to)}</strong>
           <button className="secondary icon" onClick={() => move(1)} aria-label="Seguinte">›</button>
         </div>
-        {!isCurrent && <button className="link" onClick={() => setAnchor(new Date())}>Voltar a hoje</button>}
+        <div className="row-between">
+          {!isCurrent ? <button className="link" onClick={() => setAnchor(new Date())}>Voltar a hoje</button> : <span />}
+          <button className="secondary export-btn" onClick={exportExcel} disabled={exporting}>
+            <Icon name="download" size={18} />{exporting ? 'A exportar…' : 'Exportar Excel'}
+          </button>
+        </div>
+        {exportError && <p className="error">{exportError}</p>}
+        {isAdmin && selected === 'team' && <p className="muted small">O Excel inclui toda a equipa: resumo, horas por dia, picagens e alterações.</p>}
       </section>
 
       {selected === 'team'

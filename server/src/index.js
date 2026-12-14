@@ -10,6 +10,7 @@ import { serveWeb } from './static.js';
 import { router as reportsRouter } from './reports.js';
 import { router as correctionsRouter } from './corrections.js';
 import { router as dashboardRouter } from './dashboard.js';
+import { router as exportRouter } from './export.js';
 
 const app = express();
 app.use(cors());
@@ -72,6 +73,7 @@ app.use(punchesRouter);
 app.use(reportsRouter);
 app.use(correctionsRouter);
 app.use(dashboardRouter);
+app.use(exportRouter);
 
 serveWeb(app);
 ensureAdmin();

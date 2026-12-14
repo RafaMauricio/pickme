@@ -362,3 +362,5 @@ button.small-btn { padding: 8px 12px; font-size: 14px; }
 .today-cards li:last-child { border-bottom: 0; }
 .tc-right { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; flex-shrink: 0; }
 .tc-right strong { font-variant-numeric: tabular-nums; }
+
+.export-btn { display: inline-flex; align-items: center; gap: 8px; padding: 10px 14px; font-size: 14px; }

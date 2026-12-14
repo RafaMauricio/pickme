@@ -122,6 +122,19 @@ Depois, na app de telemóvel, defina `EXPO_PUBLIC_API_URL` com o endereço públ
   (dias sem saída, turnos com mais de 10h, quem ainda não picou) e tabela das picagens de hoje; atualiza a cada minuto
 - Clicar num alerta ou numa linha abre o histórico desse funcionário
 
+## Fase 7 — Exportar para Excel ✅
+
+No **Histórico**, botão **Exportar Excel** (exporta o período e a pessoa/equipa que está a ver). `GET /reports/export.xlsx?from&to[&employeeId]`
+
+| Folha | Conteúdo |
+|-------|----------|
+| Resumo | Por funcionário: dias, horas, média/dia, pausas, dias incompletos + linha **Total** (fórmulas SUM) |
+| Por dia | Data, dia da semana, entrada, saída, pausas, horas, estado, se foi corrigido |
+| Picagens | Cada picagem: hora, tipo, local, distância, origem (web/telemóvel/admin), motivo da correção |
+| Alterações | (só admin) Registo de correções do período: antes → depois, motivo, quem alterou |
+
+As horas são valores de tempo do Excel (`[h]:mm`) — dá para somar e fazer contas. Funcionários só exportam as suas horas.
+
 ## Endereço de produção
 
 https://pickme-2gfg.onrender.com — a app web é **instalável no telemóvel** (Android: menu ⋮ → "Instalar app"; iPhone: Partilhar → "Adicionar ao ecrã principal").

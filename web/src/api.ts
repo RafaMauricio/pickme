@@ -154,3 +154,23 @@ export type Dashboard = {
   }[];
 };
 export const dashboardApi = { get: () => request<Dashboard>('/dashboard') };
+
+// Descarrega o Excel (precisa do token, por isso não pode ser um link simples)
+export async function downloadExcel(from: string, to: string, employeeId?: number) {
+  const token = tokenStore.get();
+  const res = await fetch(`${API_URL}/reports/export.xlsx?from=${from}&to=${to}${employeeId ? `&employeeId=${employeeId}` : ''}`, {
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+  }).catch(() => { throw new Error('Sem ligação ao servidor'); });
+  if (!res.ok) {
+    const data = await res.json().catch(() => ({}));
+    throw new Error(data.error ?? 'Não foi possível exportar');
+  }
+  const blob = await res.blob();
+  const name = res.headers.get('Content-Disposition')?.match(/filename="(.+)"/)?.[1] ?? `pickme-horas-${from}_a_${to}.xlsx`;
+  const url = URL.createObjectURL(blob);
+  const a = Object.assign(document.createElement('a'), { href: url, download: name });
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
