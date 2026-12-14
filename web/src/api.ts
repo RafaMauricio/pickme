@@ -282,3 +282,17 @@ export const leaveApi = {
     request<{ request: LeaveRequest }>(`/leave/${id}/decide`, { method: 'POST', body: JSON.stringify({ approve, note }) }),
   cancel: (id: number) => request<unknown>(`/leave/${id}/cancel`, { method: 'POST' }),
 };
+
+// ---------- Notificações ----------
+export type PushConfig = {
+  publicKey: string; prefs: { remindIn: boolean; remindOut: boolean };
+  devices: { endpoint: string; device: string | null; createdAt: string }[]; toleranceMin: number; outAfterMin: number;
+};
+export const pushApi = {
+  config: () => request<PushConfig>('/push/config'),
+  subscribe: (subscription: PushSubscriptionJSON, device: string) =>
+    request<{ ok: true }>('/push/subscribe', { method: 'POST', body: JSON.stringify({ subscription, device }) }),
+  unsubscribe: (endpoint: string) => request<{ ok: true }>('/push/unsubscribe', { method: 'POST', body: JSON.stringify({ endpoint }) }),
+  prefs: (p: Partial<PushConfig['prefs']>) => request<{ ok: true }>('/push/prefs', { method: 'PATCH', body: JSON.stringify(p) }),
+  test: () => request<{ sent: number }>('/push/test', { method: 'POST' }),
+};

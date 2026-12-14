@@ -14,6 +14,7 @@ import { router as exportRouter } from './export.js';
 import { router as backupRouter, scheduleBackups } from './backup.js';
 import { router as schedulesRouter } from './schedules.js';
 import { router as leaveRouter } from './leave.js';
+import { router as pushRouter, scheduleReminders } from './push.js';
 
 const app = express();
 app.use(cors());
@@ -80,10 +81,12 @@ app.use(exportRouter);
 app.use(backupRouter);
 app.use(schedulesRouter);
 app.use(leaveRouter);
+app.use(pushRouter);
 
 serveWeb(app);
 ensureAdmin();
 scheduleBackups();
+scheduleReminders();
 
 const PORT = Number(process.env.PORT) || 4000;
 app.listen(PORT, '0.0.0.0', () => console.log(`Pickme API a correr em http://localhost:${PORT}`));

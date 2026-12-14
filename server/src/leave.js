@@ -4,10 +4,16 @@ import { db } from './db.js';
 import { requireAuth } from './auth.js';
 import { dayKey, parseDay } from './reports.js';
 import { ABSENCE_LABELS } from './schedules.js';
+import { notify, notifyAdmins } from './push.js';
 
 export const DEFAULT_VACATION_DAYS = Number(process.env.VACATION_DAYS ?? 22);
 const MAX_DAYS = 60;
 const addDays = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
+const rangeText = (from, to) => {
+  const MONTHS = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+  const f = (k) => { const [, m, d] = k.split('-').map(Number); return `${d} ${MONTHS[m - 1]}`; };
+  return from === to ? f(from) : `${f(from)} a ${f(to)}`;
+};
 const STATUS_LABELS = { pending: 'Pendente', approved: 'Aprovado', rejected: 'Recusado', cancelled: 'Cancelado' };
 
 /**
@@ -122,6 +128,11 @@ router.post('/leave', (req, res) => {
   const cleanNote = typeof note === 'string' && note.trim() ? note.trim().slice(0, 200) : null;
   const id = db.prepare('INSERT INTO leave_requests (employee_id, type, date_from, date_to, days, note) VALUES (?, ?, ?, ?, ?, ?)')
     .run(req.user.sub, type, r.from, r.to, days, cleanNote).lastInsertRowid;
+  const who = db.prepare('SELECT name FROM employees WHERE id = ?').get(req.user.sub)?.name;
+  notifyAdmins({
+    title: `Novo pedido de ${ABSENCE_LABELS[type].toLowerCase()}`,
+    body: `${who}: ${rangeText(r.from, r.to)} (${days} ${days === 1 ? 'dia útil' : 'dias úteis'})`, tag: `leave-${id}`,
+  }).catch(() => {});
   res.status(201).json({ request: publicRequest(db.prepare(`${SELECT} WHERE r.id = ?`).get(id)) });
 });
 
@@ -183,6 +194,10 @@ router.post('/leave/:id/decide', adminOnly, (req, res) => {
       throw e;
     }
   }
+  notify(r.employee_id, {
+    title: `${ABSENCE_LABELS[r.type]} ${approve ? 'aprovadas ✅' : 'recusadas'}`.replace('Folga aprovadas', 'Folga aprovada').replace('Folga recusadas', 'Folga recusada'),
+    body: `${rangeText(r.date_from, r.date_to)}${note ? ` · ${note}` : ''}`, tag: `leave-${r.id}`,
+  }).catch(() => {});
   res.json({ request: publicRequest(db.prepare(`${SELECT} WHERE r.id = ?`).get(r.id)) });
 });
 

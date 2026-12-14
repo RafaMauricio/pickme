@@ -587,3 +587,16 @@ input.vac { width: 64px; }
 .grid-form > * { min-width: 0; }
 .grid-form input { width: 100%; box-sizing: border-box; }
 .grid-form > .segmented { justify-self: start; }
+
+/* ---- Notificações ---- */
+.notif h3 { display: flex; align-items: center; gap: 8px; }
+.notif > button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+.notif-hint { background: #f6f7fb; border-radius: 10px; padding: 10px 14px; font-size: 14px; margin: 0; }
+.notif-hint ol { margin: 6px 0 0; padding-left: 20px; }
+.notif-on { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.notif-on .state-chip { display: inline-flex; align-items: center; gap: 4px; }
+.notif-btns { display: flex; gap: 8px; }
+.notif-btns button { padding: 8px 14px; font-size: 14px; }
+.notif-prefs { display: flex; flex-direction: column; gap: 8px; border-top: 1px solid #eef0f5; padding-top: 12px; }
+.notif-prefs .checkbox { align-items: flex-start; }
+.notif-prefs .checkbox input { margin-top: 2px; flex-shrink: 0; }

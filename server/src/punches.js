@@ -29,11 +29,11 @@ export const publicPunch = (p) => ({
   note: p.note ?? null,
 });
 
-function currentState(employeeId) {
-  const since = new Date(Date.now() - STATE_WINDOW_MS).toISOString();
+export function currentState(employeeId, now = new Date()) {
+  const since = new Date(now.getTime() - STATE_WINDOW_MS).toISOString();
   const last = db
     .prepare('SELECT type FROM punches WHERE employee_id = ? AND created_at >= ? AND created_at <= ? AND deleted_at IS NULL ORDER BY created_at DESC, id DESC LIMIT 1')
-    .get(employeeId, since, new Date().toISOString());
+    .get(employeeId, since, now.toISOString());
   return last?.type ?? 'none';
 }
 

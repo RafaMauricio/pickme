@@ -212,6 +212,16 @@ Aparece no histórico, no ecrã de picagem, nos alertas do painel e no Excel (co
 | POST | `/leave/:id/decide` | (admin) `{ approve, note }` |
 | POST | `/leave/:id/cancel` | (admin) Anular pedido aprovado |
 
+## Fase 11 — Lembretes (notificações) ✅
+Cada pessoa ativa as notificações em **Perfil → Notificações** (uma vez por dispositivo). No iPhone, a Pickme tem de estar
+instalada no ecrã principal (Safari → Partilhar → Adicionar ao ecrã principal) e ser aberta a partir daí.
+- **Entrada**: 10 min (`LATE_TOLERANCE_MIN`) depois da hora do horário, se ainda não picou e não está de folga/férias/feriado.
+- **Saída**: 15 min (`REMIND_OUT_AFTER_MIN`) depois da hora de saída, se o turno ainda está aberto (sem horário: ao fim de 10h).
+- **Pedidos de férias**: os admins são avisados de pedidos novos; o funcionário quando o pedido é aprovado/recusado.
+- Cada lembrete chega no máximo uma vez por dia; cada pessoa pode desligar a entrada e/ou a saída.
+- Usa Web Push: as chaves VAPID são geradas automaticamente e guardadas na base de dados (ou `VAPID_PUBLIC_KEY`/`VAPID_PRIVATE_KEY`).
+  `REMINDERS_DISABLED=1` desliga os lembretes.
+
 ## Endereço de produção
 
 https://pickme-2gfg.onrender.com — a app web é **instalável no telemóvel** (Android: menu ⋮ → "Instalar app"; iPhone: Partilhar → "Adicionar ao ecrã principal").
@@ -256,4 +266,3 @@ npx expo start            # leia o QR code com a app Expo Go
 No telemóvel, `localhost` não aponta para o computador — use o IP da rede local (ex.: `http://192.168.1.50:4000`).
 
 ## Próximas fases
-- Notificações (ex.: lembrete de saída)

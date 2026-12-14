@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { api, type Employee } from './api';
 import { Icon } from './Icons';
 import { Backups } from './Backups';
+import { Notifications } from './Notifications';
 
 export function Profile({ employee, onLogout }: { employee: Employee; onLogout: () => void }) {
   const [current, setCurrent] = useState('');
@@ -37,6 +38,8 @@ export function Profile({ employee, onLogout }: { employee: Employee; onLogout: 
           {employee.role === 'admin' && <span className="badge">Administrador</span>}
         </div>
       </section>
+
+      <Notifications employee={employee} />
 
       <form className="card" onSubmit={submit}>
         <h3><Icon name="key" size={20} /> Alterar palavra-passe</h3>

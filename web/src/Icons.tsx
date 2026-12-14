@@ -1,5 +1,6 @@
 // Ícones simples em SVG (traço), para não depender de bibliotecas externas
 const paths: Record<string, string> = {
+  bell: 'M6 16V11a6 6 0 1 1 12 0v5l2 2H4z M10 21h4',
   home: 'M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z',
   history: 'M12 7v5l3 2 M3.05 11a9 9 0 1 1 .5 4 M3 4v5h5',
   user: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8z M4 21c0-4 3.6-6.5 8-6.5s8 2.5 8 6.5',

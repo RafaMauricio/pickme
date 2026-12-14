@@ -180,3 +180,29 @@ db.exec(`
 if (!db.prepare('PRAGMA table_info(employees)').all().some((c) => c.name === 'vacation_days')) {
   db.exec('ALTER TABLE employees ADD COLUMN vacation_days INTEGER'); // NULL = valor por omissão (22)
 }
+
+// Notificações (Web Push)
+db.exec(`
+  CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+  CREATE TABLE IF NOT EXISTS push_subscriptions (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    employee_id INTEGER NOT NULL REFERENCES employees(id),
+    endpoint    TEXT    NOT NULL UNIQUE,
+    p256dh      TEXT    NOT NULL,
+    auth        TEXT    NOT NULL,
+    device      TEXT,
+    created_at  TEXT    NOT NULL DEFAULT (datetime('now'))
+  );
+  CREATE TABLE IF NOT EXISTS reminder_log (
+    employee_id INTEGER NOT NULL,
+    day         TEXT    NOT NULL,
+    kind        TEXT    NOT NULL,
+    sent_at     TEXT    NOT NULL,
+    PRIMARY KEY (employee_id, day, kind)
+  );
+`);
+for (const [col, def] of [['remind_in', 1], ['remind_out', 1]]) {
+  if (!db.prepare('PRAGMA table_info(employees)').all().some((c) => c.name === col)) {
+    db.exec(`ALTER TABLE employees ADD COLUMN ${col} INTEGER NOT NULL DEFAULT ${def}`);
+  }
+}

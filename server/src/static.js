@@ -8,6 +8,6 @@ export function serveWeb(app) {
   const dist = process.env.WEB_DIST || fileURLToPath(new URL('../../web/dist', import.meta.url));
   if (!existsSync(join(dist, 'index.html'))) return;
   app.use(express.static(dist));
-  app.get(/^\/(?!auth|punches|locations|employees|reports|corrections|audit|dashboard|backups|schedules|absences|leave|health).*/, (_req, res) => res.sendFile(join(dist, 'index.html')));
+  app.get(/^\/(?!auth|punches|locations|employees|reports|corrections|audit|dashboard|backups|schedules|absences|leave|push|health).*/, (_req, res) => res.sendFile(join(dist, 'index.html')));
   console.log('A servir a app web a partir de', dist);
 }
