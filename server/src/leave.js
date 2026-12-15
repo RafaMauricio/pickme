@@ -80,11 +80,15 @@ router.get('/leave/me', (req, res) => {
   const rows = db.prepare(`${SELECT} WHERE r.employee_id = ? AND r.date_to >= ? AND r.date_from <= ? ORDER BY r.date_from DESC, r.id DESC`)
     .all(req.user.sub, `${year}-01-01`, `${year}-12-31`);
   const marked = db.prepare(`SELECT id, type, date_from, date_to, note FROM absences WHERE employee_id = ? AND date_to >= ? AND date_from <= ?
-    AND id NOT IN (SELECT absence_id FROM leave_requests WHERE absence_id IS NOT NULL) ORDER BY date_from`).all(req.user.sub, `${year}-01-01`, `${year}-12-31`);
+    AND id NOT IN (SELECT absence_id FROM leave_requests WHERE absence_id IS NOT NULL AND date_from = absences.date_from AND date_to = absences.date_to)
+    ORDER BY date_from`).all(req.user.sub, `${year}-01-01`, `${year}-12-31`);
+  const next = db.prepare(`SELECT date_from AS "from", date_to AS "to" FROM absences WHERE employee_id = ? AND type = 'ferias' AND date_to >= ?
+    ORDER BY date_from LIMIT 1`).get(req.user.sub, dayKey(new Date())) ?? null;
   res.json({
     requests: rows.map((r) => ({ ...publicRequest(r), employee: undefined })),
     marked: marked.map((a) => ({ id: a.id, type: a.type, label: ABSENCE_LABELS[a.type], from: a.date_from, to: a.date_to, note: a.note })),
     balance: vacationBalance(req.user.sub, year),
+    nextVacation: next ? { from: next.from, to: next.to } : null,
   });
 });
 

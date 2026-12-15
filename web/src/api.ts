@@ -278,7 +278,7 @@ export type LeaveRequest = {
 export type MarkedAbsence = { id: number; type: AbsenceType; label: string; from: string; to: string; note: string | null };
 
 export const leaveApi = {
-  mine: (year: number) => request<{ requests: LeaveRequest[]; marked: MarkedAbsence[]; balance: VacationBalance }>(`/leave/me?year=${year}`),
+  mine: (year: number) => request<{ requests: LeaveRequest[]; marked: MarkedAbsence[]; balance: VacationBalance; nextVacation?: { from: string; to: string } | null }>(`/leave/me?year=${year}`),
   preview: (from: string, to: string) => request<{ days: number; conflict: string | null }>(`/leave/preview?from=${from}&to=${to}`),
   create: (r: { type: 'ferias' | 'folga'; from: string; to: string; note?: string }) =>
     request<{ request: LeaveRequest }>('/leave', { method: 'POST', body: JSON.stringify(r) }),

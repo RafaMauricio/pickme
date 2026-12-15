@@ -68,7 +68,7 @@ export function Home({ employee, onLogout }: { employee: Employee; onLogout: () 
         <main className={`content${isAdmin && (tab === 'inicio' || tab === 'horarios') ? ' wide' : isAdmin && (tab === 'historico' || tab === 'funcionarios') ? ' medium' : ''}`}>
           {tab === 'inicio' && (isAdmin
             ? <AdminDashboard me={employee} onShowHistory={() => go('historico')} onOpenEmployee={(id) => go('historico', id)} onShowBackups={() => go('perfil')} onShowSchedules={() => { setHorariosPart('config'); go('horarios'); }} onShowLeave={() => { setHorariosPart('pedidos'); go('horarios'); }} />
-            : <PunchHome employee={employee} onShowHistory={() => go('historico')} />)}
+            : <PunchHome employee={employee} onShowHistory={() => go('historico')} onShowLeave={() => go('ferias')} />)}
           {tab === 'historico' && <History key={historyFor ?? 'x'} me={employee} initialEmployeeId={historyFor} />}
           {tab === 'funcionarios' && <EmployeesAdmin me={employee} onOpenEmployee={(id) => go('historico', id)} />}
           {tab === 'horarios' && <SchedulesAdmin key={horariosPart} initialPart={horariosPart} onOpenEmployee={(id) => go('historico', id)} />}

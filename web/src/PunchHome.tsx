@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { getPosition, PUNCH_BUTTONS, punchesApi, reportsApi, type Employee, type Punch, type PunchType, type TodayPlan } from './api';
+import { getPosition, leaveApi, PUNCH_BUTTONS, punchesApi, reportsApi, type Employee, type VacationBalance, type Punch, type PunchType, type TodayPlan } from './api';
 import { fmtBalance, fmtMin } from './History';
 import { PunchMeta } from './Corrections';
 import { Icon } from './Icons';
@@ -31,7 +31,7 @@ function workedToday(punches: Punch[], now: number) {
   return Math.max(0, Math.floor(ms / 60000));
 }
 
-export function PunchHome({ employee, onShowHistory, compact = false }: { employee: Employee; onShowHistory: () => void; compact?: boolean }) {
+export function PunchHome({ employee, onShowHistory, onShowLeave, compact = false }: { employee: Employee; onShowHistory: () => void; onShowLeave?: () => void; compact?: boolean }) {
   const [state, setState] = useState<State>('none');
   const [allowed, setAllowed] = useState<PunchType[]>([]);
   const [punches, setPunches] = useState<Punch[]>([]);
@@ -39,6 +39,7 @@ export function PunchHome({ employee, onShowHistory, compact = false }: { employ
   const [plan, setPlan] = useState<TodayPlan | null>(null);
   const [workplaces, setWorkplaces] = useState<{ restricted: boolean; names: string[] } | null>(null);
   const [busy, setBusy] = useState<PunchType | null>(null);
+  const [vac, setVac] = useState<{ b: VacationBalance; next: { from: string; to: string } | null } | null>(null);
   const [message, setMessage] = useState<{ kind: 'error' | 'ok'; text: string } | null>(null);
   const [now, setNow] = useState(() => new Date());
 
@@ -63,6 +64,14 @@ export function PunchHome({ employee, onShowHistory, compact = false }: { employ
   useEffect(() => {
     load().catch((e) => setMessage({ kind: 'error', text: e.message }));
   }, [load]);
+
+  // Férias do ano: dias disponíveis e as próximas marcadas
+  useEffect(() => {
+    if (compact) return;
+    leaveApi.mine(new Date().getFullYear()).then((r) => {
+      setVac({ b: r.balance, next: r.nextVacation ?? null });
+    }).catch(() => setVac(null));
+  }, [compact]);
 
   useEffect(() => {
     if (message?.kind !== 'ok') return;
@@ -167,6 +176,22 @@ export function PunchHome({ employee, onShowHistory, compact = false }: { employ
             {lastLocation && workplaces?.restricted && workplaces.names.length > 1 && <small>Pode picar em: {workplaces.names.join(', ')}</small>}
           </div>
         </div>
+        {vac && (
+          <button type="button" className="info-card info-vac" onClick={onShowLeave} disabled={!onShowLeave}>
+            <span className="info-icon"><Icon name="calendar" /></span>
+            <div>
+              <small>Férias {vac.b.year}</small>
+              <strong className={vac.b.available < 0 ? 'balance-neg' : ''}>
+                {vac.b.available} {Math.abs(vac.b.available) === 1 ? 'dia disponível' : 'dias disponíveis'}<small className="of"> de {vac.b.allowance}</small>
+              </strong>
+              <small>
+                {vac.b.taken} gozados · {vac.b.booked} marcados{vac.b.pending ? ` · ${vac.b.pending} por aprovar` : ''}
+                {vac.next && ` · ${vac.next.from <= key(new Date()) ? 'de férias até' : 'próximas:'} ${vac.next.from <= key(new Date()) ? dm(vac.next.to) : shortRange(vac.next.from, vac.next.to)}`}
+              </small>
+            </div>
+            {onShowLeave && <Icon name="chevron" size={18} />}
+          </button>
+        )}
       </section>
 
       <section className="card ph-today">
@@ -186,3 +211,6 @@ export function PunchHome({ employee, onShowHistory, compact = false }: { employ
     </div>
   );
 }
+
+const dm = (k: string) => { const [y, m, d] = k.split('-').map(Number); return new Date(y, m - 1, d).toLocaleDateString('pt-PT', { day: 'numeric', month: 'short' }).replace('.', ''); };
+const shortRange = (from: string, to: string) => (from === to ? dm(from) : `${dm(from)} a ${dm(to)}`);

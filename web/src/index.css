@@ -756,3 +756,11 @@ input.vac { width: 64px; }
 .vac-left small.muted { grid-column: 1 / -1; color: var(--muted); }
 .vac-left.zero strong, .vac-left.zero small:not(.muted) { color: var(--muted); }
 .vac-left.neg strong, .vac-left.neg small:not(.muted) { color: #b42318; }
+.info-card.info-vac { grid-column: 1 / -1; width: 100%; border: 0; font: inherit; color: inherit; text-align: left; cursor: pointer; font-weight: 400; }
+.info-card.info-vac > div { flex: 1; min-width: 0; }
+.info-card.info-vac > svg { color: #b0b5c3; flex-shrink: 0; }
+.info-card.info-vac .info-icon { background: #f0e9fd; color: #6b3fb8; }
+.info-card.info-vac strong { color: #6b3fb8; }
+.info-card.info-vac strong.balance-neg { color: #b42318; }
+.info-card.info-vac:hover { filter: brightness(0.98); }
+.info-card.info-vac:disabled { cursor: default; }
