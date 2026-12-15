@@ -1,13 +1,15 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { employeesApi, type Employee } from './api';
 
 type Credentials = { name: string; login: string; password: string };
 
-export function EmployeesAdmin({ me }: { me: Employee }) {
+export function EmployeesAdmin({ me, onOpenEmployee }: { me: Employee; onOpenEmployee?: (id: number) => void }) {
   const [employees, setEmployees] = useState<Employee[]>([]);
   const [error, setError] = useState('');
   const [credentials, setCredentials] = useState<Credentials | null>(null);
   const [filter, setFilter] = useState('');
+  const [status, setStatus] = useState<'ativos' | 'inativos' | 'todos'>('ativos');
+  const [showForm, setShowForm] = useState(false);
 
   // formulário
   const [number, setNumber] = useState('');
@@ -26,7 +28,7 @@ export function EmployeesAdmin({ me }: { me: Employee }) {
     try {
       const r = await employeesApi.create({ employeeNumber: number, name, email: email || undefined, role: isAdmin ? 'admin' : 'employee' });
       setCredentials({ name: r.employee.name, login: r.employee.employeeNumber, password: r.temporaryPassword });
-      setNumber(''); setName(''); setEmail(''); setIsAdmin(false);
+      setNumber(''); setName(''); setEmail(''); setIsAdmin(false); setShowForm(false);
       await load();
     } catch (err) {
       setError((err as Error).message);
@@ -53,55 +55,134 @@ export function EmployeesAdmin({ me }: { me: Employee }) {
     run(() => employeesApi.update(e.id, { role: e.role === 'admin' ? 'employee' : 'admin' }));
 
   const q = filter.trim().toLowerCase();
-  const visible = employees.filter((e) =>
-    !q || e.name.toLowerCase().includes(q) || e.employeeNumber.toLowerCase().includes(q) || (e.email ?? '').toLowerCase().includes(q));
+  const counts = { ativos: employees.filter((e) => e.active).length, inativos: employees.filter((e) => !e.active).length, todos: employees.length };
+  const visible = employees
+    .filter((e) => status === 'todos' || (status === 'ativos' ? e.active : !e.active))
+    .filter((e) => !q || e.name.toLowerCase().includes(q) || e.employeeNumber.toLowerCase().includes(q) || (e.email ?? '').toLowerCase().includes(q))
+    .sort((a, b) => Number(b.role === 'admin') - Number(a.role === 'admin') || a.name.localeCompare(b.name, 'pt'));
+
+  const actions = (e: Employee) => (
+    <RowMenu items={[
+      ...(onOpenEmployee ? [{ label: 'Ver histórico', onClick: () => onOpenEmployee(e.id) }] : []),
+      { label: 'Nova palavra-passe', onClick: () => resetPassword(e) },
+      ...(e.id !== me.id ? [
+        { label: e.role === 'admin' ? 'Tirar admin' : 'Tornar admin', onClick: () => toggleAdmin(e) },
+        { label: e.active ? 'Desativar' : 'Reativar', onClick: () => toggleActive(e), danger: e.active },
+      ] : []),
+    ]} />
+  );
 
   return (
     <>
-      <section className="card">
-        <h3>Adicionar funcionário</h3>
-        <form className="grid-form" onSubmit={add}>
-          <label>Nº de funcionário<input value={number} onChange={(e) => setNumber(e.target.value)} placeholder="Ex.: 1002" required /></label>
-          <label>Nome<input value={name} onChange={(e) => setName(e.target.value)} placeholder="Nome completo" required /></label>
-          <label className="span-2">Email (opcional)<input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="nome@empresa.pt" /></label>
-          <label className="checkbox span-2"><input type="checkbox" checked={isAdmin} onChange={(e) => setIsAdmin(e.target.checked)} /> Administrador (pode gerir funcionários e locais)</label>
-          <button className="span-2" disabled={saving}>{saving ? 'A criar…' : 'Criar funcionário'}</button>
-        </form>
-        <p className="muted small">É gerada uma palavra-passe temporária. O funcionário tem de a mudar no primeiro acesso.</p>
-      </section>
-
       {credentials && <CredentialsBox c={credentials} onClose={() => setCredentials(null)} />}
       {error && <p className="error" role="alert">{error}</p>}
 
-      <section className="card">
-        <div className="row-between">
-          <h3>Funcionários <span className="badge">{employees.filter((e) => e.active).length} ativos</span></h3>
-          <input className="search" value={filter} onChange={(e) => setFilter(e.target.value)} placeholder="Procurar…" />
+      {showForm && (
+        <section className="card">
+          <div className="row-between">
+            <h3>Novo funcionário</h3>
+            <button type="button" className="link" onClick={() => setShowForm(false)}>Fechar</button>
+          </div>
+          <form className="grid-form emp-form" onSubmit={add}>
+            <label>Nº de funcionário<input value={number} onChange={(e) => setNumber(e.target.value)} placeholder="Ex.: 1002" required autoFocus /></label>
+            <label>Nome<input value={name} onChange={(e) => setName(e.target.value)} placeholder="Nome completo" required /></label>
+            <label className="span-2">Email (opcional)<input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="nome@empresa.pt" /></label>
+            <label className="checkbox span-2"><input type="checkbox" checked={isAdmin} onChange={(e) => setIsAdmin(e.target.checked)} /><span>Administrador <span className="muted">(pode gerir funcionários, horários e locais)</span></span></label>
+            <button className="span-2" disabled={saving}>{saving ? 'A criar…' : 'Criar funcionário'}</button>
+          </form>
+          <p className="muted small">É gerada uma palavra-passe temporária. O funcionário tem de a mudar no primeiro acesso. O horário e os locais definem-se em Horários e Locais.</p>
+        </section>
+      )}
+
+      <section className="card emp-card">
+        <div className="emp-head">
+          <div className="segmented">
+            <button className={status === 'ativos' ? 'active' : ''} onClick={() => setStatus('ativos')}>Ativos <b>{counts.ativos}</b></button>
+            <button className={status === 'inativos' ? 'active' : ''} onClick={() => setStatus('inativos')}>Desativados <b>{counts.inativos}</b></button>
+            <button className={status === 'todos' ? 'active' : ''} onClick={() => setStatus('todos')}>Todos</button>
+          </div>
+          <input className="search" type="search" value={filter} onChange={(e) => setFilter(e.target.value)} placeholder="Procurar…" aria-label="Procurar" />
+          {!showForm && <button type="button" className="emp-new" onClick={() => setShowForm(true)}>+ Novo<span className="hide-sm"> funcionário</span></button>}
         </div>
-        <ul className="list">
+
+        <div className="table-wrap emp-table">
+          <table className="table">
+            <thead><tr><th>Funcionário</th><th>Horário</th><th>Locais</th><th>Último acesso</th><th aria-label="Ações" /></tr></thead>
+            <tbody>
+              {visible.map((e) => (
+                <tr key={e.id} className={e.active ? '' : 'idle'}>
+                  <td><Who e={e} /></td>
+                  <td>{e.scheduleName ?? <span className="muted">sem horário</span>}</td>
+                  <td>{e.locationNames?.length ? e.locationNames.join(', ') : <span className="muted">todos</span>}</td>
+                  <td>{lastLogin(e)}</td>
+                  <td className="act">{actions(e)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+
+        <ul className="emp-cards">
           {visible.map((e) => (
-            <li key={e.id} className={e.active ? '' : 'inactive'}>
-              <div className="emp">
-                <strong>{e.name}</strong>
-                {e.role === 'admin' && <span className="badge">Admin</span>}
-                {!e.active && <span className="badge grey">Desativado</span>}
-                <div className="muted small">
-                  Nº {e.employeeNumber}{e.email ? ` · ${e.email}` : ''} · {e.scheduleName ?? 'sem horário'}{e.locationNames?.length ? ` · ${e.locationNames.join(', ')}` : ''} · {e.lastLoginAt ? `último acesso ${new Date(e.lastLoginAt + 'Z').toLocaleDateString('pt-PT')}` : 'nunca entrou'}
-                </div>
-              </div>
-              <div className="emp-actions">
-                <button type="button" className="link" onClick={() => resetPassword(e)}>Nova palavra-passe</button>
-                {e.id !== me.id && <>
-                  <button type="button" className="link" onClick={() => toggleAdmin(e)}>{e.role === 'admin' ? 'Tirar admin' : 'Tornar admin'}</button>
-                  <button type="button" className={e.active ? 'link danger-text' : 'link'} onClick={() => toggleActive(e)}>{e.active ? 'Desativar' : 'Reativar'}</button>
-                </>}
+            <li key={e.id} className={e.active ? '' : 'idle'}>
+              <div className="tc-top"><Who e={e} />{actions(e)}</div>
+              <div className="emp-meta">
+                <span>{e.scheduleName ?? 'Sem horário'}</span>
+                <span>{e.locationNames?.length ? e.locationNames.join(', ') : 'Todos os locais'}</span>
+                <span>{e.lastLoginAt ? `Último acesso ${new Date(e.lastLoginAt + 'Z').toLocaleDateString('pt-PT')}` : 'Nunca entrou'}</span>
               </div>
             </li>
           ))}
-          {visible.length === 0 && <li className="muted">Nenhum funcionário encontrado.</li>}
         </ul>
+        {visible.length === 0 && <p className="muted">{q ? 'Nenhum funcionário encontrado.' : status === 'inativos' ? 'Não há funcionários desativados.' : 'Ainda não há funcionários.'}</p>}
       </section>
     </>
+  );
+}
+
+const initials = (n: string) => n.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join('').toUpperCase();
+
+function lastLogin(e: Employee) {
+  if (!e.lastLoginAt) return <span className="muted">nunca entrou</span>;
+  return new Date(e.lastLoginAt + 'Z').toLocaleDateString('pt-PT');
+}
+
+function Who({ e }: { e: Employee }) {
+  return (
+    <div className="who">
+      <span className="avatar sm">{initials(e.name)}</span>
+      <div>
+        <strong>{e.name}</strong>
+        {e.role === 'admin' && <span className="badge">Admin</span>}
+        {!e.active && <span className="badge grey">Desativado</span>}
+        <div className="muted small">Nº {e.employeeNumber}{e.email ? ` · ${e.email}` : ''}</div>
+      </div>
+    </div>
+  );
+}
+
+type MenuItem = { label: string; onClick: () => void; danger?: boolean };
+function RowMenu({ items }: { items: MenuItem[] }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const close = (ev: MouseEvent) => { if (!ref.current?.contains(ev.target as Node)) setOpen(false); };
+    const esc = (ev: KeyboardEvent) => { if (ev.key === 'Escape') setOpen(false); };
+    document.addEventListener('mousedown', close); document.addEventListener('keydown', esc);
+    return () => { document.removeEventListener('mousedown', close); document.removeEventListener('keydown', esc); };
+  }, [open]);
+  return (
+    <div className="row-menu" ref={ref}>
+      <button type="button" className="secondary icon" aria-label="Ações" aria-expanded={open} onClick={() => setOpen(!open)}>⋯</button>
+      {open && (
+        <div className="row-menu-list" role="menu">
+          {items.map((it) => (
+            <button key={it.label} type="button" role="menuitem" className={it.danger ? 'danger-text' : ''} onClick={() => { setOpen(false); it.onClick(); }}>{it.label}</button>
+          ))}
+        </div>
+      )}
+    </div>
   );
 }
 
