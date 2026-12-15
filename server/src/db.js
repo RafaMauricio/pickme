@@ -144,7 +144,7 @@ db.exec(`
   CREATE TABLE IF NOT EXISTS absences (
     id          INTEGER PRIMARY KEY AUTOINCREMENT,
     employee_id INTEGER REFERENCES employees(id),   -- NULL = todos (ex.: feriado)
-    type        TEXT    NOT NULL CHECK (type IN ('feriado', 'ferias', 'folga', 'baixa', 'falta_justificada', 'outro')),
+    type        TEXT    NOT NULL CHECK (type IN ('feriado', 'ferias', 'folga', 'baixa', 'falta_justificada', 'falta_injustificada', 'outro')),
     date_from   TEXT    NOT NULL,                   -- YYYY-MM-DD
     date_to     TEXT    NOT NULL,
     note        TEXT,
@@ -215,3 +215,31 @@ db.exec(`
     PRIMARY KEY (employee_id, location_id)
   );
 `);
+
+// Migração: novo tipo de ausência "falta_injustificada" (a restrição CHECK obriga a recriar a tabela)
+{
+  const sql = db.prepare("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'absences'").get()?.sql ?? '';
+  if (sql && !sql.includes('falta_injustificada')) {
+    db.exec('PRAGMA foreign_keys = OFF');
+    db.exec(`
+      BEGIN;
+      CREATE TABLE absences_new (
+        id          INTEGER PRIMARY KEY AUTOINCREMENT,
+        employee_id INTEGER REFERENCES employees(id),
+        type        TEXT    NOT NULL CHECK (type IN ('feriado', 'ferias', 'folga', 'baixa', 'falta_justificada', 'falta_injustificada', 'outro')),
+        date_from   TEXT    NOT NULL,
+        date_to     TEXT    NOT NULL,
+        note        TEXT,
+        created_by  INTEGER REFERENCES employees(id),
+        created_at  TEXT    NOT NULL DEFAULT (datetime('now'))
+      );
+      INSERT INTO absences_new (id, employee_id, type, date_from, date_to, note, created_by, created_at)
+        SELECT id, employee_id, type, date_from, date_to, note, created_by, created_at FROM absences;
+      DROP TABLE absences;
+      ALTER TABLE absences_new RENAME TO absences;
+      CREATE INDEX IF NOT EXISTS absences_dates ON absences(date_from, date_to);
+      COMMIT;
+    `);
+    db.exec('PRAGMA foreign_keys = ON');
+  }
+}

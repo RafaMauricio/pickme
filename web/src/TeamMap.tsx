@@ -3,12 +3,12 @@ import { ABSENCE_TYPES, schedulesApi, type AbsenceType, type MapCell, type TeamM
 import { fmtBalance, fmtMin } from './History';
 
 const WD = ['D', 'S', 'T', 'Q', 'Q', 'S', 'S']; // 0 = domingo
-const CODE: Record<string, string> = { folga: 'F', ferias: 'Fé', feriado: 'FR', baixa: 'B', falta_justificada: 'J', outro: 'A', sem: '' };
+const CODE: Record<string, string> = { folga: 'F', ferias: 'Fé', feriado: 'FR', baixa: 'B', falta_justificada: 'J', falta_injustificada: 'FI', outro: 'A', sem: '' };
 const LEGEND: [string, string, string][] = [
   ['trabalho', '9–18', 'Trabalho (horário)'], ['folga', 'F', 'Folga'], ['ferias', 'Fé', 'Férias'], ['feriado', 'FR', 'Feriado'],
-  ['baixa', 'B', 'Baixa'], ['falta_justificada', 'J', 'Falta justificada'], ['outro', 'A', 'Outra ausência'], ['sem', '', 'Sem horário'],
+  ['baixa', 'B', 'Baixa'], ['falta_justificada', 'J', 'Falta justificada'], ['falta_injustificada', 'FI', 'Falta injustificada'], ['outro', 'A', 'Outra ausência'], ['sem', '', 'Sem horário'],
 ];
-const QUICK: AbsenceType[] = ['folga', 'ferias', 'baixa', 'falta_justificada'];
+const QUICK: AbsenceType[] = ['folga', 'ferias', 'baixa', 'falta_justificada', 'falta_injustificada'];
 const monthKey = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
 const parse = (k: string) => { const [y, m, d] = k.split('-').map(Number); return new Date(y, m - 1, d); };
 const hm = (t: string) => (t.endsWith(':00') ? String(Number(t.slice(0, 2))) : t.replace(/^0/, ''));
@@ -151,7 +151,7 @@ export function TeamMap({ onOpenEmployee }: { onOpenEmployee: (id: number) => vo
           <span><i className="sw-late" />Atraso</span>
         </div>
         <p className="muted small">
-          Clique num dia para marcar folga, férias ou baixa, ou para ver as picagens. Clique no nome para abrir o histórico.
+          Clique num dia para ver as picagens ou marcar folga, férias, baixa ou falta (justificada ou injustificada). Clique no nome para abrir o histórico.
           "Horas feitas" mostra as horas trabalhadas em cada dia.
         </p>
       </section>
@@ -184,14 +184,19 @@ function Cell({ c, view, today, selected, onClick }: { c: MapCell; view: 'horari
 function CellPanel({ name, employeeId, c, onClose, onChanged, onOpenEmployee }: {
   name: string; employeeId: number; c: MapCell; onClose: () => void; onChanged: () => void; onOpenEmployee: (id: number) => void;
 }) {
+  const [type, setType] = useState<AbsenceType | null>(null);
   const [to, setTo] = useState(c.date);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const fmt = (k: string) => parse(k).toLocaleDateString('pt-PT', { day: '2-digit', month: '2-digit' });
+  const end = to < c.date ? c.date : to;
+  const nDays = Math.round((parse(end).getTime() - parse(c.date).getTime()) / 86400000) + 1;
+  const isFalta = c.kind === 'falta_injustificada' || (c.absent && !c.absenceId);
 
-  async function mark(type: AbsenceType) {
+  async function mark() {
+    if (!type) return;
     setBusy(true); setError('');
-    try { await schedulesApi.addAbsence({ employeeId, type, from: c.date, to: to < c.date ? c.date : to }); onChanged(); onClose(); }
+    try { await schedulesApi.addAbsence({ employeeId, type, from: c.date, to: end }); onChanged(); onClose(); }
     catch (e) { setError((e as Error).message); } finally { setBusy(false); }
   }
   async function remove() {
@@ -203,41 +208,72 @@ function CellPanel({ name, employeeId, c, onClose, onChanged, onOpenEmployee }: 
     catch (e) { setError((e as Error).message); } finally { setBusy(false); }
   }
 
+  const planText = c.kind === 'trabalho' ? 'Dia de trabalho' : c.kind === 'sem' ? 'Sem horário' : c.label;
+  const expected = c.start && c.end ? `${c.start}–${c.end}${c.expectedMin ? ` · ${fmtMin(c.expectedMin)}` : ''}` : '—';
+  const punches = c.hasPunches
+    ? `${hhmm(c.firstIn)} → ${c.ongoing ? 'agora' : c.incomplete ? 'sem saída' : hhmm(c.lastOut)}`
+    : 'Sem picagens';
+  const status = isFalta ? <span className="chip red">Falta</span>
+    : c.ongoing ? <span className="chip blue">A trabalhar</span>
+    : c.incomplete ? <span className="chip red">Sem saída</span>
+    : c.lateMin > 0 ? <span className="chip amber">Atraso {fmtMin(c.lateMin)}</span>
+    : c.hasPunches ? <span className="chip ok">Cumprido</span>
+    : <span className="muted">—</span>;
+
   return (
     <div className="correction map-panel">
-      <div className="row-between">
+      <div className="mp-head">
         <div>
           <strong>{name}</strong>
-          <div className="muted small">{longDate(c.date)}</div>
+          <div className="muted small mp-date">{longDate(c.date)}</div>
         </div>
-        <button className="link" onClick={onClose} aria-label="Fechar">Fechar</button>
+        <button className="link" onClick={onClose} aria-label="Fechar">Fechar ✕</button>
       </div>
-      <p>
-        <span className={`badge abs-${c.kind} k-badge-${c.kind}`}>{c.kind === 'trabalho' ? `Trabalho ${c.label}` : c.kind === 'sem' ? 'Sem horário' : c.label}</span>
-        {c.absenceFrom && c.absenceFrom !== c.absenceTo && <span className="muted small"> de {fmt(c.absenceFrom)} a {fmt(c.absenceTo!)}</span>}
-        {c.note && c.note !== c.label && <span className="muted small"> · {c.note}</span>}
-      </p>
-      {c.hasPunches && (
-        <p className="small">Picou {hhmm(c.firstIn)} → {c.ongoing ? 'agora' : c.incomplete ? 'sem saída' : hhmm(c.lastOut)} · <strong>{fmtMin(c.workedMin)}</strong>
-          {c.lateMin > 0 && <span className="late-text"> · atraso de {fmtMin(c.lateMin)}</span>}</p>
-      )}
-      {c.absent && <p className="small danger-text">Falta: dia de trabalho sem picagens. Se foi justificada, marque abaixo.</p>}
+
+      <div className="mp-grid">
+        <div className="mp-item">
+          <span>Plano</span>
+          <strong><span className={`badge abs-${c.kind} k-badge-${c.kind}`}>{planText}</span></strong>
+          {c.absenceFrom && c.absenceFrom !== c.absenceTo && <small>de {fmt(c.absenceFrom)} a {fmt(c.absenceTo!)}</small>}
+          {c.note && c.note !== c.label && <small>{c.note}</small>}
+        </div>
+        <div className="mp-item"><span>Previsto</span><strong>{expected}</strong></div>
+        <div className="mp-item"><span>Picagens</span><strong>{punches}</strong>{c.hasPunches && <small>{fmtMin(c.workedMin)} trabalhadas</small>}</div>
+        <div className="mp-item"><span>Estado</span><strong>{status}</strong></div>
+      </div>
+
+      {c.absent && !c.absenceId && <p className="mp-alert">Dia de trabalho sem picagens: conta como falta. Se foi justificada, marque abaixo.</p>}
 
       {c.absenceId && !c.absenceEveryone ? (
-        <button className="secondary danger-text" disabled={busy} onClick={remove}>Apagar {c.label.toLowerCase()}</button>
+        <div className="mp-section mp-existing">
+          <span>Este dia está marcado como <strong>{c.label.toLowerCase()}</strong>{c.absenceFrom !== c.absenceTo ? ` (${fmt(c.absenceFrom!)} a ${fmt(c.absenceTo!)})` : ''}.</span>
+          <button className="secondary danger-text" disabled={busy} onClick={remove}>Apagar</button>
+        </div>
       ) : c.absenceEveryone ? (
         <p className="muted small">Feriado de toda a equipa: gere-o em "Configurar → Feriados e ausências".</p>
       ) : (
-        <>
-          <label className="map-until">Até
-            <input type="date" value={to} min={c.date} onChange={(e) => setTo(e.target.value)} />
-          </label>
-          <div className="map-actions">
+        <div className="mp-section">
+          <h4>Marcar ausência</h4>
+          <div className="mp-types" role="radiogroup" aria-label="Tipo de ausência">
             {QUICK.map((t) => (
-              <button key={t} className={`secondary k-btn-${t}`} disabled={busy} onClick={() => mark(t)}>Marcar {ABSENCE_TYPES[t].toLowerCase()}</button>
+              <button key={t} type="button" role="radio" aria-checked={type === t}
+                className={`mp-type k-btn-${t}${type === t ? ' on' : ''}`} onClick={() => setType(t)}>
+                <b>{CODE[t]}</b>{ABSENCE_TYPES[t]}
+              </button>
             ))}
           </div>
-        </>
+          {type === 'falta_injustificada' && <p className="muted small">Conta como falta e as horas previstas descontam no saldo.</p>}
+          {type && type !== 'falta_injustificada' && <p className="muted small">Não conta como falta e não desconta horas no saldo.</p>}
+          <div className="mp-confirm">
+            <label className="map-until">De <strong>{fmt(c.date)}</strong> até
+              <input type="date" value={to} min={c.date} onChange={(e) => setTo(e.target.value)} />
+              <span className="muted small">{nDays === 1 ? '1 dia' : `${nDays} dias`}</span>
+            </label>
+            <button disabled={!type || busy} onClick={mark}>
+              {busy ? 'A marcar…' : type ? `Marcar ${ABSENCE_TYPES[type].toLowerCase()}` : 'Escolha o tipo'}
+            </button>
+          </div>
+        </div>
       )}
       {error && <p className="error">{error}</p>}
       <button className="link left" onClick={() => onOpenEmployee(employeeId)}>Ver histórico de {name.split(' ')[0]} →</button>

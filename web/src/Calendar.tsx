@@ -2,11 +2,11 @@ import type { DayHours, PlanDay, PlanKind } from './api';
 
 const WEEKDAYS = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
 const SHORT: Partial<Record<PlanKind, string>> = {
-  folga: 'Folga', ferias: 'Férias', feriado: 'Feriado', baixa: 'Baixa', falta_justificada: 'Justif.', outro: 'Ausência',
+  folga: 'Folga', ferias: 'Férias', feriado: 'Feriado', baixa: 'Baixa', falta_justificada: 'Justif.', falta_injustificada: 'Falta', outro: 'Ausência',
 };
 const LEGEND: { kind: PlanKind | 'falta'; text: string }[] = [
   { kind: 'trabalho', text: 'Trabalho' }, { kind: 'folga', text: 'Folga' }, { kind: 'ferias', text: 'Férias' },
-  { kind: 'feriado', text: 'Feriado' }, { kind: 'baixa', text: 'Baixa' }, { kind: 'falta_justificada', text: 'Falta justificada' },
+  { kind: 'feriado', text: 'Feriado' }, { kind: 'baixa', text: 'Baixa' }, { kind: 'falta_justificada', text: 'Falta justificada' }, { kind: 'falta_injustificada', text: 'Falta injustificada' },
   { kind: 'outro', text: 'Outra ausência' }, { kind: 'falta', text: 'Falta' },
 ];
 const short = (m: number) => { const h = Math.floor(m / 60), r = m % 60; return h ? `${h}h${r ? String(r).padStart(2, '0') : ''}` : `${r}m`; };

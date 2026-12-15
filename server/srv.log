@@ -1,0 +1,4 @@
+A servir a app web a partir de /home/user/pickme/web/dist
+(node:2610) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+Pickme API a correr em http://localhost:4000

@@ -709,3 +709,44 @@ input.vac { width: 64px; }
 }
 .table-wrap.emp-table { overflow: visible; }
 @media (max-width: 860px) { .hide-sm { display: none; } }
+
+/* ---- Falta injustificada + painel do dia (mapa) ---- */
+.badge.abs-falta_injustificada, .badge.k-badge-falta_injustificada { background: #e5383b; color: #fff; }
+.k-falta_injustificada { background: #e5383b; border-color: #e5383b; color: #fff; }
+.map-c.k-falta_injustificada button { background: #e5383b; color: #fff; border-color: #e5383b; }
+.k-btn-falta_injustificada { background: #fdecec !important; color: #b42318 !important; }
+.k-btn-falta_injustificada b { background: #e5383b; color: #fff; }
+
+.map-panel { display: flex; flex-direction: column; gap: 14px; }
+.mp-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.mp-head strong { font-size: 17px; }
+.mp-date::first-letter { text-transform: uppercase; }
+.mp-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.mp-item { background: #f6f7fb; border-radius: 12px; padding: 10px 12px; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.mp-item > span { font-size: 12px; color: var(--muted); }
+.mp-item > strong { font-size: 15px; font-variant-numeric: tabular-nums; }
+.mp-item > small { font-size: 12px; color: var(--muted); }
+.mp-item .badge { font-size: 13px; }
+.chip.blue { background: #eaf0ff; color: var(--brand); }
+.mp-alert { margin: 0; padding: 10px 12px; border-radius: 10px; background: #fdecec; color: #b42318; font-size: 14px; }
+.mp-section { border-top: 1px solid #eef0f5; padding-top: 14px; display: flex; flex-direction: column; gap: 10px; }
+.mp-section h4 { margin: 0; font-size: 14px; }
+.mp-section p { margin: 0; }
+.mp-existing { flex-direction: row; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.mp-types { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
+.mp-type { display: flex; align-items: center; gap: 8px; padding: 10px; font-size: 14px; font-weight: 500; border: 2px solid transparent !important; text-align: left; line-height: 1.2; }
+.mp-type b { flex-shrink: 0; min-width: 24px; height: 24px; border-radius: 6px; background: rgba(255,255,255,.75); display: grid; place-items: center; font-size: 11px; }
+.mp-type.on { border-color: currentColor !important; box-shadow: 0 0 0 2px rgba(36, 87, 230, .12); }
+.mp-confirm { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.mp-confirm > button { padding: 10px 18px; }
+@media (max-width: 860px) {
+  .mp-grid { grid-template-columns: 1fr 1fr; }
+  .mp-types { grid-template-columns: 1fr 1fr; }
+  .mp-confirm > button { width: 100%; }
+}
+.mp-type.k-btn-falta_injustificada b { background: #e5383b; color: #fff; }
+.map-until span { white-space: nowrap; }
+@media (max-width: 860px) {
+  .mp-confirm .map-until { width: 100%; flex-wrap: wrap; }
+  .mp-confirm .map-until input { flex: 1; min-width: 0; }
+}

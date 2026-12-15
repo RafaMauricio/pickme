@@ -6,7 +6,7 @@ import { computeDays, dayKey, parseDay } from './reports.js';
 
 export const LATE_TOLERANCE_MIN = Number(process.env.LATE_TOLERANCE_MIN ?? 10);
 export const ABSENCE_LABELS = {
-  feriado: 'Feriado', ferias: 'Férias', folga: 'Folga', baixa: 'Baixa médica', falta_justificada: 'Falta justificada', outro: 'Ausência',
+  feriado: 'Feriado', ferias: 'Férias', folga: 'Folga', baixa: 'Baixa médica', falta_justificada: 'Falta justificada', falta_injustificada: 'Falta injustificada', outro: 'Ausência',
 };
 const BANK_MAX_DAYS = 399;
 
@@ -75,7 +75,8 @@ export function computeCalendar(employeeId, fromStr, toStr, { now = new Date() }
     const a = absences.find((x) => x.date_from <= date && x.date_to >= date);
     const scheduled = !!sched && date >= since; // há horário a contar neste dia
     const s = scheduled ? sched[d.getDay()] ?? null : null;
-    const expectedMin = s && !a ? expectedOf(s) : 0;
+    const unjustified = a?.type === 'falta_injustificada'; // conta como falta: mantém as horas previstas
+    const expectedMin = s && (!a || unjustified) ? expectedOf(s) : 0;
     const hasPunches = !!w?.punches.length;
 
     let lateMin = 0;
@@ -84,17 +85,17 @@ export function computeCalendar(employeeId, fromStr, toStr, { now = new Date() }
       const diff = f.getHours() * 60 + f.getMinutes() - toMin(s.start);
       if (diff > LATE_TOLERANCE_MIN) lateMin = diff;
     }
-    const absent = expectedMin > 0 && !hasPunches && date < today;
+    const absent = (expectedMin > 0 && !hasPunches && date < today) || (unjustified && date <= today);
     let balanceMin = null;
     if (scheduled && date < today && !(w?.incomplete) && !(w?.ongoing)) balanceMin = (w?.workedMin ?? 0) - expectedMin;
     // Hoje ainda sem picagem, já depois da hora de entrada + tolerância
-    const missingToday = date === today && expectedMin > 0 && !hasPunches && nowMin > toMin(s.start) + LATE_TOLERANCE_MIN;
+    const missingToday = !unjustified && date === today && expectedMin > 0 && !hasPunches && nowMin > toMin(s.start) + LATE_TOLERANCE_MIN;
 
     if (!w && !a && !(expectedMin && date <= today)) continue;
     days.push({
       ...(w ?? { date, workedMin: 0, breakMin: 0, firstIn: null, lastOut: null, incomplete: false, ongoing: false, punches: [] }),
       expectedMin,
-      schedule: s && !a ? s : null,
+      schedule: s && (!a || unjustified) ? s : null,
       absence: a ? { id: a.id, type: a.type, label: ABSENCE_LABELS[a.type], note: a.note, everyone: a.employee_id == null } : null,
       lateMin, absent, missingToday, balanceMin,
     });
@@ -120,8 +121,9 @@ export function planFor(employeeId, fromStr, toStr) {
       date, kind,
       label: a ? (a.note && a.employee_id == null ? a.note : ABSENCE_LABELS[a.type]) : kind === 'folga' ? 'Folga' : kind === 'trabalho' ? `${s.start}–${s.end}` : '',
       note: a?.note ?? null,
-      start: kind === 'trabalho' ? s.start : null, end: kind === 'trabalho' ? s.end : null,
-      expectedMin: kind === 'trabalho' ? expectedOf(s) : 0,
+      start: kind === 'trabalho' || (kind === 'falta_injustificada' && s) ? s.start : null,
+      end: kind === 'trabalho' || (kind === 'falta_injustificada' && s) ? s.end : null,
+      expectedMin: kind === 'trabalho' || (kind === 'falta_injustificada' && s) ? expectedOf(s) : 0,
       absenceId: a?.id ?? null, absenceEveryone: a ? a.employee_id == null : false,
       absenceFrom: a?.date_from ?? null, absenceTo: a?.date_to ?? null,
     });
@@ -139,7 +141,7 @@ export const calendarTotals = (days, today = dayKey(new Date())) => ({
   lateCount: days.filter((d) => d.lateMin > 0).length,
   lateMin: days.reduce((s, d) => s + d.lateMin, 0),
   absentDays: days.filter((d) => d.absent).length,
-  absenceDays: days.filter((d) => d.absence && d.date <= today && (d.absence.type !== 'feriado')).length,
+  absenceDays: days.filter((d) => d.absence && d.date <= today && d.absence.type !== 'feriado' && d.absence.type !== 'falta_injustificada').length,
 });
 
 // Banco de horas: saldo acumulado desde que o horário foi atribuído (até ontem; máx. ~13 meses)
@@ -219,7 +221,7 @@ router.get('/schedules/map', (req, res) => {
     const cells = plan.map((p) => {
       const d = byDate.get(p.date);
       return {
-        date: p.date, kind: p.kind, label: p.label, note: p.note, start: p.start, end: p.end,
+        date: p.date, kind: p.kind, label: p.label, note: p.note, start: p.start, end: p.end, expectedMin: p.expectedMin,
         absenceId: p.absenceId, absenceEveryone: p.absenceEveryone, absenceFrom: p.absenceFrom, absenceTo: p.absenceTo,
         workedMin: d?.workedMin ?? 0, hasPunches: !!d?.punches.length, firstIn: d?.firstIn ?? null, lastOut: d?.lastOut ?? null,
         absent: !!d?.absent, lateMin: d?.lateMin ?? 0, incomplete: !!d?.incomplete, ongoing: !!d?.ongoing,

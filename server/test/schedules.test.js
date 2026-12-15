@@ -126,3 +126,22 @@ test('calendário: trabalho, folga semanal, férias, feriado e dias antes do hor
   assert.equal(kinds['2026-11-10'], 'feriado');
   assert.equal(planFor(emp, '2026-11-10', '2026-11-10')[0].label, 'Teste');
 });
+
+test('falta injustificada marcada: conta como falta e desconta o previsto', () => {
+  const s = db.prepare('SELECT schedule_id FROM employees WHERE id = ?').get(emp).schedule_id;
+  const e2 = Number(db.prepare(`INSERT INTO employees (employee_number, name, password_hash, schedule_id, schedule_from)
+    VALUES ('fi', 'FI', 'x', ?, '2026-11-02')`).run(s).lastInsertRowid);
+  db.prepare("INSERT INTO absences (employee_id, type, date_from, date_to) VALUES (?, 'falta_injustificada', '2026-11-02', '2026-11-03')").run(e2);
+  const { days } = computeCalendar(e2, '2026-11-02', '2026-11-03', { now: NOW });
+  assert.equal(days.length, 2);
+  for (const d of days) {
+    assert.equal(d.expectedMin, 480);
+    assert.equal(d.absent, true);
+    assert.equal(d.balanceMin, -480);
+    assert.equal(d.absence.label, 'Falta injustificada');
+  }
+  const t = calendarTotals(days, '2026-11-13');
+  assert.equal(t.absentDays, 2);
+  assert.equal(t.absenceDays, 0);
+  assert.equal(planFor(e2, '2026-11-02', '2026-11-02')[0].expectedMin, 480);
+});

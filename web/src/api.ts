@@ -130,7 +130,7 @@ export type HoursReport = {
   employee: { id: number; name: string; employeeNumber: string; scheduleName: string | null };
   days: DayHours[]; totals: Totals; hasSchedule: boolean; bankMin: number | null; plan: PlanDay[];
 };
-export type PlanKind = 'trabalho' | 'folga' | 'sem' | 'feriado' | 'ferias' | 'baixa' | 'falta_justificada' | 'outro';
+export type PlanKind = 'trabalho' | 'folga' | 'sem' | 'feriado' | 'ferias' | 'baixa' | 'falta_justificada' | 'falta_injustificada' | 'outro';
 export type PlanDay = { date: string; kind: PlanKind; label: string; note: string | null };
 
 export const reportsApi = {
@@ -226,16 +226,16 @@ export async function downloadFile(path: string, fallbackName: string) {
 // ---------- Horários e ausências ----------
 export type ScheduleDay = { start: string; end: string; breakMin: number };
 export type Schedule = { id: number; name: string; days: Partial<Record<'0' | '1' | '2' | '3' | '4' | '5' | '6', ScheduleDay>>; weeklyMin: number; employees?: number };
-export type AbsenceType = 'feriado' | 'ferias' | 'folga' | 'baixa' | 'falta_justificada' | 'outro';
+export type AbsenceType = 'feriado' | 'ferias' | 'folga' | 'baixa' | 'falta_justificada' | 'falta_injustificada' | 'outro';
 export type DayAbsence = { id: number; type: AbsenceType; label: string; note: string | null; everyone: boolean };
 export type Absence = { id: number; type: AbsenceType; label: string; from: string; to: string; note: string | null; employee: { id: number; name: string } | null };
 export type TodayPlan = { hasSchedule?: boolean; schedule: (ScheduleDay & { expectedMin: number }) | null; absence: DayAbsence | null; lateMin: number; missing: boolean };
 export const ABSENCE_TYPES: Record<AbsenceType, string> = {
-  feriado: 'Feriado', ferias: 'Férias', folga: 'Folga', baixa: 'Baixa médica', falta_justificada: 'Falta justificada', outro: 'Outro',
+  feriado: 'Feriado', ferias: 'Férias', folga: 'Folga', baixa: 'Baixa médica', falta_justificada: 'Falta justificada', falta_injustificada: 'Falta injustificada', outro: 'Outro',
 };
 
 export type MapCell = {
-  date: string; kind: PlanKind; label: string; note: string | null; start: string | null; end: string | null;
+  date: string; kind: PlanKind; label: string; note: string | null; start: string | null; end: string | null; expectedMin: number;
   absenceId: number | null; absenceEveryone: boolean; absenceFrom: string | null; absenceTo: string | null;
   workedMin: number; hasPunches: boolean; firstIn: string | null; lastOut: string | null;
   absent: boolean; lateMin: number; incomplete: boolean; ongoing: boolean;
