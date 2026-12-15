@@ -60,12 +60,12 @@ export function Home({ employee, onLogout }: { employee: Employee; onLogout: () 
           <strong>{tab === 'inicio' ? (isAdmin ? 'Painel' : 'Pickme') : TITLES[tab]}</strong>
           <button className="icon-btn light" title="Perfil" onClick={() => go('perfil')}><Icon name="user" /></button>
         </header>
-        <header className={`deskbar${isAdmin && (tab === 'inicio' || tab === 'horarios') ? ' wide' : ''}`}>
+        <header className={`deskbar${isAdmin && (tab === 'inicio' || tab === 'horarios') ? ' wide' : isAdmin && tab === 'historico' ? ' medium' : ''}`}>
           <h1>{isAdmin && tab === 'inicio' ? 'Painel' : TITLES[tab]}</h1>
           {isAdmin && tab === 'inicio' && <p className="muted">Olá, {employee.name.split(' ')[0]}. Aqui tem o resumo de hoje.</p>}
         </header>
 
-        <main className={`content${isAdmin && (tab === 'inicio' || tab === 'horarios') ? ' wide' : ''}`}>
+        <main className={`content${isAdmin && (tab === 'inicio' || tab === 'horarios') ? ' wide' : isAdmin && tab === 'historico' ? ' medium' : ''}`}>
           {tab === 'inicio' && (isAdmin
             ? <AdminDashboard me={employee} onShowHistory={() => go('historico')} onOpenEmployee={(id) => go('historico', id)} onShowBackups={() => go('perfil')} onShowSchedules={() => { setHorariosPart('config'); go('horarios'); }} onShowLeave={() => { setHorariosPart('pedidos'); go('horarios'); }} />
             : <PunchHome employee={employee} onShowHistory={() => go('historico')} />)}

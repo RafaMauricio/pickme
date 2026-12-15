@@ -69,32 +69,30 @@ export function History({ me, initialEmployeeId }: { me: Employee; initialEmploy
 
   return (
     <>
-      <section className="card">
-        <div className="row-between">
-          <div className="segmented">
-            <button className={mode === 'semana' ? 'active' : ''} onClick={() => setMode('semana')}>Semana</button>
-            <button className={mode === 'mes' ? 'active' : ''} onClick={() => setMode('mes')}>Mês</button>
-          </div>
+      <section className="card hist-toolbar">
+        <div className="segmented">
+          <button className={mode === 'semana' ? 'active' : ''} onClick={() => setMode('semana')}>Semana</button>
+          <button className={mode === 'mes' ? 'active' : ''} onClick={() => setMode('mes')}>Mês</button>
+        </div>
+        <div className="hist-period">
+          <button className="secondary icon" onClick={() => move(-1)} aria-label="Anterior">‹</button>
+          <strong>{rangeLabel(mode, from, to)}</strong>
+          <button className="secondary icon" onClick={() => move(1)} aria-label="Seguinte">›</button>
+          {!isCurrent && <button className="link small-link" onClick={() => setAnchor(new Date())}>Hoje</button>}
+        </div>
+        <div className="hist-right">
           {isAdmin && (
-            <select value={selected} onChange={(e) => setSelected(e.target.value === 'team' ? 'team' : Number(e.target.value))}>
+            <select value={selected} aria-label="Funcionário" onChange={(e) => setSelected(e.target.value === 'team' ? 'team' : Number(e.target.value))}>
               <option value="team">Toda a equipa</option>
               {employees.map((e) => <option key={e.id} value={e.id}>{e.name} (Nº {e.employeeNumber})</option>)}
             </select>
           )}
-        </div>
-        <div className="period-nav">
-          <button className="secondary icon" onClick={() => move(-1)} aria-label="Anterior">‹</button>
-          <strong>{rangeLabel(mode, from, to)}</strong>
-          <button className="secondary icon" onClick={() => move(1)} aria-label="Seguinte">›</button>
-        </div>
-        <div className="row-between">
-          {!isCurrent ? <button className="link" onClick={() => setAnchor(new Date())}>Voltar a hoje</button> : <span />}
-          <button className="secondary export-btn" onClick={exportExcel} disabled={exporting}>
-            <Icon name="download" size={18} />{exporting ? 'A exportar…' : 'Exportar Excel'}
+          <button className="secondary export-btn" onClick={exportExcel} disabled={exporting}
+            title={isAdmin && selected === 'team' ? 'Resumo, horas por dia, picagens e alterações de toda a equipa' : 'Horas por dia e picagens'}>
+            <Icon name="download" size={18} />{exporting ? 'A exportar…' : 'Excel'}
           </button>
         </div>
-        {exportError && <p className="error">{exportError}</p>}
-        {isAdmin && selected === 'team' && <p className="muted small">O Excel inclui toda a equipa: resumo, horas por dia, picagens e alterações.</p>}
+        {exportError && <p className="error hist-full">{exportError}</p>}
       </section>
 
       {selected === 'team'
@@ -287,6 +285,35 @@ function EmployeeHours({ employeeId, targetId, canEdit, mode, from, to }: {
   );
 }
 
+const initials = (name: string) => name.split(' ').filter(Boolean).slice(0, 2).map((w) => w[0]).join('').toUpperCase();
+const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+
+function Issues({ r }: { r: SummaryRow }) {
+  const chips = [
+    r.lateCount ? <span key="a" className="chip amber" title={`${fmtMin(r.lateMin)} de atraso no total`}>{plural(r.lateCount, 'atraso', 'atrasos')}</span> : null,
+    r.absentDays ? <span key="f" className="chip red">{plural(r.absentDays, 'falta', 'faltas')}</span> : null,
+    r.incompleteDays ? <span key="i" className="chip red" title="Dias com entrada mas sem saída">{plural(r.incompleteDays, 'sem saída', 'sem saída')}</span> : null,
+  ].filter(Boolean);
+  if (chips.length) return <div className="chips">{chips}</div>;
+  return r.employee.scheduleName || r.workedMin ? <span className="chip ok">Tudo certo</span> : <span className="muted">—</span>;
+}
+
+function HoursBar({ r }: { r: SummaryRow }) {
+  const has = !!r.employee.scheduleName && r.expectedMin > 0;
+  const pct = has ? Math.min(100, Math.round((r.workedMin / r.expectedMin) * 100)) : 0;
+  return (
+    <div className="hbar">
+      <div className="hbar-text"><strong>{fmtMin(r.workedMin)}</strong>{has && <span className="muted"> de {fmtMin(r.expectedMin)}</span>}</div>
+      {has && <div className="hbar-track" role="img" aria-label={`${pct}% das horas previstas`}><i style={{ width: `${pct}%` }} className={r.workedMin >= r.expectedMin ? 'full' : ''} /></div>}
+    </div>
+  );
+}
+
+function Balance({ r }: { r: SummaryRow }) {
+  if (!r.employee.scheduleName) return <span className="muted small">sem horário</span>;
+  return <span className={`bal-pill ${r.balanceMin > 0 ? 'pos' : r.balanceMin < 0 ? 'neg' : ''}`}>{fmtBalance(r.balanceMin)}</span>;
+}
+
 function TeamSummary({ from, to, onPick }: { from: string; to: string; onPick: (id: number) => void }) {
   const [rows, setRows] = useState<SummaryRow[] | null>(null);
   const [error, setError] = useState('');
@@ -298,34 +325,82 @@ function TeamSummary({ from, to, onPick }: { from: string; to: string; onPick: (
 
   if (error) return <p className="error">{error}</p>;
   if (!rows) return <section className="card"><p className="muted">A carregar…</p></section>;
-  const total = rows.reduce((s, r) => s + r.workedMin, 0);
+
+  // Quem tem horário ou horas primeiro; quem não tem nada fica no fim, mais discreto
+  const active = rows.filter((r) => r.employee.scheduleName || r.workedMin > 0);
+  const idle = rows.filter((r) => !(r.employee.scheduleName || r.workedMin > 0));
+  const withSched = rows.filter((r) => r.employee.scheduleName);
+  const sum = (list: SummaryRow[], k: 'workedMin' | 'expectedMin' | 'balanceMin' | 'lateCount' | 'absentDays' | 'incompleteDays' | 'daysWorked') =>
+    list.reduce((s, r) => s + r[k], 0);
+  const worked = sum(rows, 'workedMin'), expected = sum(withSched, 'expectedMin'), balance = sum(withSched, 'balanceMin');
+  const late = sum(rows, 'lateCount'), absent = sum(rows, 'absentDays'), incomplete = sum(rows, 'incompleteDays');
+  const issues = late + absent + incomplete;
+
+  const Row = ({ r, muted }: { r: SummaryRow; muted?: boolean }) => (
+    <tr className={muted ? 'idle' : ''} onClick={() => onPick(r.employee.id)} title="Ver detalhe por dia">
+      <td>
+        <div className="who">
+          <span className="avatar sm">{initials(r.employee.name)}</span>
+          <div><strong>{r.employee.name}</strong><div className="muted small">Nº {r.employee.employeeNumber} · {r.employee.scheduleName ?? 'sem horário'}</div></div>
+        </div>
+      </td>
+      <td><HoursBar r={r} /></td>
+      <td><Balance r={r} /></td>
+      <td className="num">{r.daysWorked}</td>
+      <td><Issues r={r} /></td>
+      <td className="chev"><Icon name="chevron" size={16} /></td>
+    </tr>
+  );
+  const Card = ({ r, muted }: { r: SummaryRow; muted?: boolean }) => (
+    <li className={muted ? 'idle' : ''} onClick={() => onPick(r.employee.id)}>
+      <div className="tc-top">
+        <div className="who">
+          <span className="avatar sm">{initials(r.employee.name)}</span>
+          <div><strong>{r.employee.name}</strong><div className="muted small">{muted ? `Nº ${r.employee.employeeNumber} · sem horário` : `${r.employee.scheduleName ?? 'sem horário'} · ${plural(r.daysWorked, 'dia', 'dias')}`}</div></div>
+        </div>
+        {!muted && <Balance r={r} />}
+      </div>
+      {!muted && <HoursBar r={r} />}
+      {!muted && <Issues r={r} />}
+    </li>
+  );
 
   return (
-    <section className="card">
-      <div className="row-between">
-        <h3>Equipa</h3>
-        <span className="muted">Total: <strong>{fmtMin(total)}</strong></span>
-      </div>
-      <div className="table-wrap">
-        <table className="table">
-          <thead><tr><th>Funcionário</th><th>Horas</th><th>Previsto</th><th>Saldo</th><th>Dias</th><th>Atrasos</th><th>Faltas</th><th>Incompletos</th></tr></thead>
-          <tbody>
-            {rows.map((r) => (
-              <tr key={r.employee.id} onClick={() => onPick(r.employee.id)} title="Ver detalhe">
-                <td><strong>{r.employee.name}</strong><div className="muted small">Nº {r.employee.employeeNumber} · {r.employee.scheduleName ?? 'sem horário'}</div></td>
-                <td>{fmtMin(r.workedMin)}</td>
-                <td>{r.employee.scheduleName ? fmtMin(r.expectedMin) : '—'}</td>
-                <td className={r.employee.scheduleName ? balanceClass(r.balanceMin) : ''}>{r.employee.scheduleName ? fmtBalance(r.balanceMin) : '—'}</td>
-                <td>{r.daysWorked}</td>
-                <td>{r.lateCount ? <span className="badge warn-badge">{r.lateCount}</span> : '—'}</td>
-                <td>{r.absentDays ? <span className="badge falta">{r.absentDays}</span> : '—'}</td>
-                <td>{r.incompleteDays ? <span className="badge warn-badge">{r.incompleteDays}</span> : '—'}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      <p className="muted small">Clique num funcionário para ver o detalhe por dia.</p>
-    </section>
+    <>
+      <section className="team-kpis">
+        <div className="tk"><span>Horas trabalhadas</span><strong>{fmtMin(worked)}</strong><small>{plural(sum(rows, 'daysWorked'), 'dia trabalhado', 'dias trabalhados')}</small></div>
+        <div className="tk"><span>Horas previstas</span><strong>{withSched.length ? fmtMin(expected) : '—'}</strong>
+          <small>{withSched.length ? `até hoje · ${plural(withSched.length, 'pessoa', 'pessoas')} com horário` : 'ninguém tem horário'}</small></div>
+        <div className="tk"><span>Saldo da equipa</span>
+          <strong className={balance > 0 ? 'balance-pos' : balance < 0 ? 'balance-neg' : ''}>{withSched.length ? fmtBalance(balance) : '—'}</strong>
+          <small>trabalhado − previsto, dias terminados</small></div>
+        <div className={`tk${issues ? ' warn' : ''}`}><span>Incidências</span><strong>{issues}</strong>
+          <small>{issues ? [late && plural(late, 'atraso', 'atrasos'), absent && plural(absent, 'falta', 'faltas'), incomplete && `${incomplete} sem saída`].filter(Boolean).join(' · ') : 'nada a assinalar'}</small></div>
+      </section>
+
+      <section className="card">
+        <div className="row-between">
+          <h3>Por funcionário</h3>
+          <span className="muted small">Clique numa pessoa para ver o detalhe por dia</span>
+        </div>
+        <div className="table-wrap team-table">
+          <table className="table">
+            <thead><tr><th>Funcionário</th><th>Horas</th><th>Saldo</th><th className="num">Dias</th><th>Incidências</th><th /></tr></thead>
+            <tbody>
+              {active.map((r) => <Row key={r.employee.id} r={r} />)}
+              {idle.length > 0 && (
+                <tr className="sep"><td colSpan={6}>Sem horário e sem horas neste período</td></tr>
+              )}
+              {idle.map((r) => <Row key={r.employee.id} r={r} muted />)}
+            </tbody>
+          </table>
+        </div>
+        <ul className="team-cards">
+          {active.map((r) => <Card key={r.employee.id} r={r} />)}
+          {idle.length > 0 && <li className="sep">Sem horário e sem horas neste período</li>}
+          {idle.map((r) => <Card key={r.employee.id} r={r} muted />)}
+        </ul>
+      </section>
+    </>
   );
 }

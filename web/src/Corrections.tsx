@@ -114,8 +114,9 @@ export function AuditLog({ employeeId, refreshKey }: { employeeId?: number; refr
 
   return (
     <section className="card">
-      <button type="button" className="link left" onClick={() => setOpen(!open)}>
-        {open ? '▾' : '▸'} Registo de alterações{employeeId ? '' : ' (toda a equipa)'}
+      <button type="button" className={`audit-toggle${open ? ' open' : ''}`} onClick={() => setOpen(!open)} aria-expanded={open}>
+        <span><strong>Registo de alterações</strong><small className="muted">{employeeId ? 'Picagens adicionadas, corrigidas ou apagadas' : 'Correções feitas pelos administradores em toda a equipa'}</small></span>
+        <span className="audit-chev">›</span>
       </button>
       {open && (entries === null ? <p className="muted">A carregar…</p> : entries.length === 0 ? <p className="muted">Sem alterações.</p> : (
         <ul className="list audit">
