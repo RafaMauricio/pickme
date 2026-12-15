@@ -12,7 +12,7 @@ import { router as correctionsRouter } from './corrections.js';
 import { router as dashboardRouter } from './dashboard.js';
 import { router as exportRouter } from './export.js';
 import { router as backupRouter, scheduleBackups } from './backup.js';
-import { router as schedulesRouter } from './schedules.js';
+import { router as schedulesRouter, mergeDuplicateAbsences } from './schedules.js';
 import { router as leaveRouter } from './leave.js';
 import { router as pushRouter, scheduleReminders } from './push.js';
 
@@ -87,6 +87,10 @@ serveWeb(app);
 ensureAdmin();
 scheduleBackups();
 scheduleReminders();
+try {
+  const n = mergeDuplicateAbsences();
+  if (n) console.log(`Ausências repetidas juntadas: ${n}`);
+} catch (e) { console.error('Falha ao juntar ausências repetidas:', e.message); }
 
 const PORT = Number(process.env.PORT) || 4000;
 app.listen(PORT, '0.0.0.0', () => console.log(`Pickme API a correr em http://localhost:${PORT}`));

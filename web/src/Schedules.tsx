@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import {
   ABSENCE_TYPES, employeesApi, schedulesApi,
-  type Absence, type AbsenceType, type Employee, type Schedule, type ScheduleDay,
+  type Absence, type AbsenceSpan, type AbsenceType, type Employee, type Schedule, type ScheduleDay,
 } from './api';
 import { fmtMin } from './History';
 import { TeamMap } from './TeamMap';
@@ -259,11 +259,12 @@ function AbsencesAdmin({ employees }: { employees: Employee[] }) {
     e.preventDefault();
     setError(''); setMsg('');
     try {
-      await schedulesApi.addAbsence({
+      const r = await schedulesApi.addAbsence({
         type, from, to: to < from ? from : to, note: note || undefined,
         employeeId: type === 'feriado' && !employeeId ? undefined : Number(employeeId) || undefined,
       });
       setNote('');
+      setMsg(placedMessage(r));
       await load();
     } catch (err) {
       setError((err as Error).message);
@@ -352,4 +353,20 @@ function AbsencesAdmin({ employees }: { employees: Employee[] }) {
       </ul>
     </section>
   );
+}
+
+// Mensagem depois de registar: o que foi juntado ou substituído automaticamente
+export function placedMessage(r: { absence: Absence; merged?: AbsenceSpan[]; replaced?: AbsenceSpan[] }) {
+  const range = (a: { from: string; to: string }) => (a.from === a.to ? fmtDate(a.from) : `${fmtDate(a.from)} a ${fmtDate(a.to)}`);
+  const a = r.absence;
+  if (r.merged?.length === 1 && !r.replaced?.length && r.merged[0].from === a.from && r.merged[0].to === a.to)
+    return `Esses dias já estavam marcados como ${a.label.toLowerCase()} (${range(a)}). Nada mudou.`;
+  const parts: string[] = [];
+  if (r.merged?.length) {
+    const t = ABSENCE_TYPES[r.merged[0].type].toLowerCase();
+    parts.push(`juntou-se ${r.merged.length > 1 ? 'aos registos' : 'ao registo'} de ${t} que já ${r.merged.length > 1 ? 'existiam' : 'existia'} (${r.merged.map(range).join(' e ')}) e ficou um só`);
+  }
+  if (r.replaced?.length) parts.push(`substitui ${r.replaced.map((m) => `${ABSENCE_TYPES[m.type].toLowerCase()} (${range(m)})`).join(', ')} nesses dias`);
+  if (!parts.length) return '';
+  return `${r.absence.label} ${range(r.absence)}: ${parts.join('; ')}.`;
 }

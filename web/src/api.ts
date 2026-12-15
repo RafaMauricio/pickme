@@ -226,6 +226,7 @@ export async function downloadFile(path: string, fallbackName: string) {
 // ---------- Horários e ausências ----------
 export type ScheduleDay = { start: string; end: string; breakMin: number };
 export type Schedule = { id: number; name: string; days: Partial<Record<'0' | '1' | '2' | '3' | '4' | '5' | '6', ScheduleDay>>; weeklyMin: number; employees?: number };
+export type AbsenceSpan = { type: AbsenceType; from: string; to: string };
 export type AbsenceType = 'feriado' | 'ferias' | 'folga' | 'baixa' | 'falta_justificada' | 'falta_injustificada' | 'outro';
 export type DayAbsence = { id: number; type: AbsenceType; label: string; note: string | null; everyone: boolean };
 export type Absence = { id: number; type: AbsenceType; label: string; from: string; to: string; note: string | null; employee: { id: number; name: string } | null };
@@ -258,7 +259,7 @@ export const schedulesApi = {
   remove: (id: number) => request<unknown>(`/schedules/${id}`, { method: 'DELETE' }),
   absences: (year: number) => request<{ absences: Absence[] }>(`/absences?year=${year}`),
   addAbsence: (a: { employeeId?: number; type: AbsenceType; from: string; to: string; note?: string }) =>
-    request<{ absence: Absence }>('/absences', { method: 'POST', body: JSON.stringify(a) }),
+    request<{ absence: Absence; merged?: AbsenceSpan[]; replaced?: AbsenceSpan[] }>('/absences', { method: 'POST', body: JSON.stringify(a) }),
   removeAbsence: (id: number) => request<unknown>(`/absences/${id}`, { method: 'DELETE' }),
   addHolidays: (year: number) => request<{ added: number }>('/absences/holidays', { method: 'POST', body: JSON.stringify({ year }) }),
 };

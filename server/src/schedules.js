@@ -199,6 +199,90 @@ export const router = Router();
 const adminOnly = (req, res, next) => (req.user.role === 'admin' ? next() : res.status(403).json({ error: 'Sem permissão' }));
 router.use(['/schedules', '/absences'], requireAuth, adminOnly);
 
+
+// ---- Ausências de uma pessoa sem sobreposições ----
+const nextDay = (k) => dayKey(addDays(parseDay(k), 1));
+const prevDay = (k) => dayKey(addDays(parseDay(k), -1));
+const span = (a) => ({ type: a.type, from: a.date_from, to: a.date_to });
+
+/**
+ * Regista uma ausência de um funcionário e acerta as que já existiam:
+ *  - do mesmo tipo, sobrepostas ou encostadas → juntam-se num só registo (ex.: férias 21–25 + 21–30 = 21–30);
+ *  - de outro tipo, sobrepostas → a nova prevalece nesses dias (a antiga é encurtada, dividida ou apagada).
+ * Devolve { id, merged: [...], replaced: [...] } com os períodos antigos afetados.
+ */
+export function placeAbsence({ employeeId, type, from, to, note = null, by = null }) {
+  const merged = [], replaced = [];
+  db.exec('BEGIN');
+  try {
+    const near = db.prepare(`SELECT * FROM absences WHERE employee_id = ? AND date_to >= ? AND date_from <= ? ORDER BY date_from, id`)
+      .all(employeeId, prevDay(from), nextDay(to));
+    const same = near.filter((a) => a.type === type);
+    for (const a of same) { if (a.date_from < from) from = a.date_from; if (a.date_to > to) to = a.date_to; }
+    let id;
+    if (same.length) {
+      // mantém o registo ligado a um pedido aprovado, se houver
+      const linked = db.prepare(`SELECT absence_id FROM leave_requests WHERE absence_id IN (${same.map(() => '?').join(',')}) LIMIT 1`).get(...same.map((a) => a.id));
+      const keep = same.find((a) => a.id === linked?.absence_id) ?? same[0];
+      id = keep.id;
+      db.prepare('UPDATE absences SET date_from = ?, date_to = ?, note = COALESCE(?, note) WHERE id = ?').run(from, to, note, id);
+      for (const a of same) {
+        merged.push(span(a));
+        if (a.id === id) continue;
+        db.prepare('UPDATE leave_requests SET absence_id = ? WHERE absence_id = ?').run(id, a.id);
+        db.prepare('DELETE FROM absences WHERE id = ?').run(a.id);
+      }
+    } else {
+      id = Number(db.prepare('INSERT INTO absences (employee_id, type, date_from, date_to, note, created_by) VALUES (?, ?, ?, ?, ?, ?)')
+        .run(employeeId, type, from, to, note, by).lastInsertRowid);
+    }
+    for (const a of near) {
+      if (a.type === type || a.date_to < from || a.date_from > to) continue;
+      replaced.push(span(a));
+      if (a.date_from >= from && a.date_to <= to) {
+        db.prepare('DELETE FROM absences WHERE id = ?').run(a.id);
+        // pedido aprovado ligado: passa para o que resta dessa ausência; se não restar nada, fica cancelado
+        for (const lr of db.prepare("SELECT id, date_from, date_to FROM leave_requests WHERE absence_id = ? AND status = 'approved'").all(a.id)) {
+          const rest = db.prepare('SELECT id FROM absences WHERE employee_id = ? AND type = ? AND date_to >= ? AND date_from <= ? ORDER BY date_from LIMIT 1')
+            .get(employeeId, a.type, lr.date_from, lr.date_to);
+          if (rest) db.prepare('UPDATE leave_requests SET absence_id = ? WHERE id = ?').run(rest.id, lr.id);
+          else db.prepare("UPDATE leave_requests SET status = 'cancelled', decided_at = ? WHERE id = ?").run(new Date().toISOString(), lr.id);
+        }
+      } else if (a.date_from < from && a.date_to > to) {
+        db.prepare('UPDATE absences SET date_to = ? WHERE id = ?').run(prevDay(from), a.id);
+        db.prepare('INSERT INTO absences (employee_id, type, date_from, date_to, note, created_by) VALUES (?, ?, ?, ?, ?, ?)')
+          .run(employeeId, a.type, nextDay(to), a.date_to, a.note, a.created_by);
+      } else if (a.date_from < from) {
+        db.prepare('UPDATE absences SET date_to = ? WHERE id = ?').run(prevDay(from), a.id);
+      } else {
+        db.prepare('UPDATE absences SET date_from = ? WHERE id = ?').run(nextDay(to), a.id);
+      }
+    }
+    db.exec('COMMIT');
+    return { id, merged, replaced };
+  } catch (e) {
+    db.exec('ROLLBACK');
+    throw e;
+  }
+}
+
+// Arranque: junta ausências repetidas do mesmo tipo já existentes (criadas antes desta regra)
+export function mergeDuplicateAbsences() {
+  const rows = db.prepare(`SELECT a.* FROM absences a WHERE a.employee_id IS NOT NULL AND EXISTS (
+    SELECT 1 FROM absences b WHERE b.employee_id = a.employee_id AND b.type = a.type AND b.id <> a.id
+      AND b.date_from <= date(a.date_to, '+1 day') AND b.date_to >= date(a.date_from, '-1 day')) ORDER BY a.id`).all();
+  const seen = new Set();
+  let n = 0;
+  for (const a of rows) {
+    if (seen.has(a.id)) continue;
+    const still = db.prepare('SELECT * FROM absences WHERE id = ?').get(a.id);
+    if (!still) continue;
+    const r = placeAbsence({ employeeId: still.employee_id, type: still.type, from: still.date_from, to: still.date_to, by: still.created_by });
+    seen.add(r.id); n++;
+  }
+  return n;
+}
+
 const getSchedule = (id) => db.prepare('SELECT * FROM schedules WHERE id = ?').get(id);
 const cleanName = (v) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, 60) : null);
 
@@ -308,11 +392,13 @@ router.post('/absences', (req, res) => {
     emp = db.prepare('SELECT id FROM employees WHERE id = ?').get(Number(employeeId));
     if (!emp) return res.status(400).json({ error: 'Escolha o funcionário' });
   }
-  const r = db.prepare('INSERT INTO absences (employee_id, type, date_from, date_to, note, created_by) VALUES (?, ?, ?, ?, ?, ?)')
-    .run(emp?.id ?? null, type, dayKey(f), dayKey(t), cleanName(note), req.user.sub);
+  const placed = emp
+    ? placeAbsence({ employeeId: emp.id, type, from: dayKey(f), to: dayKey(t), note: cleanName(note), by: req.user.sub })
+    : { id: Number(db.prepare('INSERT INTO absences (employee_id, type, date_from, date_to, note, created_by) VALUES (NULL, ?, ?, ?, ?, ?)')
+        .run(type, dayKey(f), dayKey(t), cleanName(note), req.user.sub).lastInsertRowid), merged: [], replaced: [] };
   const row = db.prepare('SELECT a.*, e.name AS employee_name FROM absences a LEFT JOIN employees e ON e.id = a.employee_id WHERE a.id = ?')
-    .get(r.lastInsertRowid);
-  res.status(201).json({ absence: publicAbsence(row) });
+    .get(placed.id);
+  res.status(201).json({ absence: publicAbsence(row), merged: placed.merged, replaced: placed.replaced });
 });
 
 router.delete('/absences/:id', (req, res) => {
