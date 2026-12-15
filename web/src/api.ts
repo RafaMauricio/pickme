@@ -3,6 +3,7 @@ const API_URL = import.meta.env.VITE_API_URL ?? (import.meta.env.DEV ? 'http://l
 const TOKEN_KEY = 'pickme.token';
 
 export type Employee = {
+  vacation?: VacationBalance | null;
   id: number;
   employeeNumber: string;
   name: string;
@@ -229,7 +230,7 @@ export type Schedule = { id: number; name: string; days: Partial<Record<'0' | '1
 export type AbsenceSpan = { type: AbsenceType; from: string; to: string };
 export type AbsenceType = 'feriado' | 'ferias' | 'folga' | 'baixa' | 'falta_justificada' | 'falta_injustificada' | 'outro';
 export type DayAbsence = { id: number; type: AbsenceType; label: string; note: string | null; everyone: boolean };
-export type Absence = { id: number; type: AbsenceType; label: string; from: string; to: string; note: string | null; employee: { id: number; name: string } | null };
+export type Absence = { id: number; type: AbsenceType; label: string; from: string; to: string; note: string | null; employee: { id: number; name: string } | null; workdays: number | null };
 export type TodayPlan = { hasSchedule?: boolean; schedule: (ScheduleDay & { expectedMin: number }) | null; absence: DayAbsence | null; lateMin: number; missing: boolean };
 export const ABSENCE_TYPES: Record<AbsenceType, string> = {
   feriado: 'Feriado', ferias: 'Férias', folga: 'Folga', baixa: 'Baixa médica', falta_justificada: 'Falta justificada', falta_injustificada: 'Falta injustificada', outro: 'Outro',

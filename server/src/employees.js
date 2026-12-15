@@ -4,6 +4,7 @@ import { randomInt } from 'node:crypto';
 import { db } from './db.js';
 import { requireAuth } from './auth.js';
 import { dayKey, parseDay } from './reports.js';
+import { vacationBalance } from './leave.js';
 
 export const publicEmployee = (e) => ({
   id: e.id,
@@ -48,7 +49,12 @@ router.get('/employees', (_req, res) => {
   const rows = db.prepare(`${SELECT} ORDER BY e.active DESC, e.name COLLATE NOCASE`).all();
   const locs = db.prepare(`SELECT el.employee_id, l.name FROM employee_locations el JOIN locations l ON l.id = el.location_id
     WHERE l.active = 1 ORDER BY l.name`).all();
-  res.json({ employees: rows.map((e) => ({ ...publicEmployee(e), locationNames: locs.filter((l) => l.employee_id === e.id).map((l) => l.name) })) });
+  const year = new Date().getFullYear();
+  res.json({ employees: rows.map((e) => ({
+    ...publicEmployee(e),
+    locationNames: locs.filter((l) => l.employee_id === e.id).map((l) => l.name),
+    vacation: e.active ? vacationBalance(e.id, year) : null,
+  })) });
 });
 
 // Cria funcionário. Se não for dada palavra-passe, gera uma temporária e devolve-a (uma única vez).

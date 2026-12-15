@@ -369,9 +369,25 @@ router.delete('/schedules/:id', (req, res) => {
   res.status(204).end();
 });
 
+// Dias úteis de um período para a pessoa (segundo o horário dela, ou seg–sex), sem feriados
+export function workdays(employeeId, fromStr, toStr) {
+  const from = parseDay(fromStr), to = parseDay(toStr);
+  if (!from || !to || to < from) return 0;
+  const emp = db.prepare('SELECT s.days_json FROM employees e LEFT JOIN schedules s ON s.id = e.schedule_id WHERE e.id = ?').get(employeeId);
+  const sched = emp?.days_json ? JSON.parse(emp.days_json) : { 1: 1, 2: 1, 3: 1, 4: 1, 5: 1 };
+  const holidays = db.prepare(`SELECT date_from, date_to FROM absences WHERE employee_id IS NULL AND date_to >= ? AND date_from <= ?`).all(fromStr, toStr);
+  let n = 0;
+  for (let d = from; d <= to; d = addDays(d, 1)) {
+    const k = dayKey(d);
+    if (sched[d.getDay()] && !holidays.some((h) => h.date_from <= k && h.date_to >= k)) n++;
+  }
+  return n;
+}
+
 const publicAbsence = (r) => ({
   id: r.id, type: r.type, label: ABSENCE_LABELS[r.type], from: r.date_from, to: r.date_to, note: r.note,
   employee: r.employee_id ? { id: r.employee_id, name: r.employee_name } : null,
+  workdays: r.employee_id ? workdays(r.employee_id, r.date_from, r.date_to) : null,
 });
 
 router.get('/absences', (req, res) => {

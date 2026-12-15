@@ -750,3 +750,9 @@ input.vac { width: 64px; }
   .mp-confirm .map-until { width: 100%; flex-wrap: wrap; }
   .mp-confirm .map-until input { flex: 1; min-width: 0; }
 }
+.vac-left { display: grid; grid-template-columns: auto auto; column-gap: 5px; align-items: baseline; min-width: 96px; line-height: 1.2; }
+.vac-left strong { font-size: 18px; color: #6b3fb8; font-variant-numeric: tabular-nums; }
+.vac-left small { font-size: 12px; color: #6b3fb8; }
+.vac-left small.muted { grid-column: 1 / -1; color: var(--muted); }
+.vac-left.zero strong, .vac-left.zero small:not(.muted) { color: var(--muted); }
+.vac-left.neg strong, .vac-left.neg small:not(.muted) { color: #b42318; }

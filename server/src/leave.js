@@ -3,7 +3,7 @@ import { Router } from 'express';
 import { db } from './db.js';
 import { requireAuth } from './auth.js';
 import { dayKey, parseDay } from './reports.js';
-import { ABSENCE_LABELS } from './schedules.js';
+import { ABSENCE_LABELS, workdays } from './schedules.js';
 import { notify, notifyAdmins } from './push.js';
 
 export const DEFAULT_VACATION_DAYS = Number(process.env.VACATION_DAYS ?? 22);
@@ -20,19 +20,7 @@ const STATUS_LABELS = { pending: 'Pendente', approved: 'Aprovado', rejected: 'Re
  * Dias úteis de um funcionário entre duas datas: dias do seu horário (seg–sex se não tiver), sem feriados.
  * Não desconta as ausências do próprio, para servir tanto a pedidos novos como a férias já marcadas.
  */
-export function workdays(employeeId, fromStr, toStr) {
-  const from = parseDay(fromStr), to = parseDay(toStr);
-  if (!from || !to || to < from) return 0;
-  const emp = db.prepare('SELECT s.days_json FROM employees e LEFT JOIN schedules s ON s.id = e.schedule_id WHERE e.id = ?').get(employeeId);
-  const sched = emp?.days_json ? JSON.parse(emp.days_json) : { 1: 1, 2: 1, 3: 1, 4: 1, 5: 1 };
-  const holidays = db.prepare(`SELECT date_from, date_to FROM absences WHERE employee_id IS NULL AND date_to >= ? AND date_from <= ?`).all(fromStr, toStr);
-  let n = 0;
-  for (let d = from; d <= to; d = addDays(d, 1)) {
-    const k = dayKey(d);
-    if (sched[d.getDay()] && !holidays.some((h) => h.date_from <= k && h.date_to >= k)) n++;
-  }
-  return n;
-}
+export { workdays };
 
 const clip = (from, to, year) => [from < `${year}-01-01` ? `${year}-01-01` : from, to > `${year}-12-31` ? `${year}-12-31` : to];
 

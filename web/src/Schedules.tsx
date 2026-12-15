@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import {
   ABSENCE_TYPES, employeesApi, schedulesApi,
-  type Absence, type AbsenceSpan, type AbsenceType, type Employee, type Schedule, type ScheduleDay,
+  type Absence, type AbsenceSpan, type VacationBalance, type AbsenceType, type Employee, type Schedule, type ScheduleDay,
 } from './api';
 import { fmtMin } from './History';
 import { TeamMap } from './TeamMap';
@@ -109,7 +109,7 @@ function SchedulesConfig() {
       </section>
 
       <AssignSchedules employees={employees} schedules={schedules} onChange={load} />
-      <AbsencesAdmin employees={employees} />
+      <AbsencesAdmin employees={employees} onChange={load} />
     </>
   );
 }
@@ -226,6 +226,7 @@ function AssignSchedules({ employees, schedules, onChange }: { employees: Employ
                     if (v !== (e.vacationDays ?? null)) update(e, { vacationDays: v });
                   }} />
               </label>
+              <VacationLeft v={e.vacation} />
               <span className="saved small">{saved === e.id ? '✓ Guardado' : ''}</span>
             </li>
           ))}
@@ -234,13 +235,13 @@ function AssignSchedules({ employees, schedules, onChange }: { employees: Employ
       {error && <p className="error">{error}</p>}
       <p className="muted small">
         Atrasos, faltas e saldo de horas só contam a partir da data "desde". Sem horário, as horas são registadas mas não há previsto.
-        Férias/ano: dias úteis de férias a que cada pessoa tem direito (vazio = 22).
+        Férias/ano: dias úteis de férias a que cada pessoa tem direito (vazio = 22). "Restam" desconta logo as férias marcadas e os pedidos pendentes deste ano.
       </p>
     </section>
   );
 }
 
-function AbsencesAdmin({ employees }: { employees: Employee[] }) {
+function AbsencesAdmin({ employees, onChange }: { employees: Employee[]; onChange: () => void }) {
   const [year, setYear] = useState(new Date().getFullYear());
   const [absences, setAbsences] = useState<Absence[]>([]);
   const [type, setType] = useState<AbsenceType>('ferias');
@@ -266,6 +267,7 @@ function AbsencesAdmin({ employees }: { employees: Employee[] }) {
       setNote('');
       setMsg(placedMessage(r));
       await load();
+      onChange();
     } catch (err) {
       setError((err as Error).message);
     }
@@ -284,6 +286,7 @@ function AbsencesAdmin({ employees }: { employees: Employee[] }) {
     if (!confirm(`Apagar ${a.label.toLowerCase()} ${a.employee ? `de ${a.employee.name} ` : ''}(${fmtDate(a.from)}${a.to !== a.from ? ` a ${fmtDate(a.to)}` : ''})?`)) return;
     await schedulesApi.removeAbsence(a.id);
     await load();
+    onChange();
   }
 
   const shown = useMemo(() => absences.filter((a) =>
@@ -342,7 +345,7 @@ function AbsencesAdmin({ employees }: { employees: Employee[] }) {
             <div className="emp">
               <strong>{a.employee?.name ?? (a.note || 'Toda a equipa')}</strong>
               <span className="muted small">
-                {fmtDate(a.from)}{a.to !== a.from ? ` a ${fmtDate(a.to)} · ${days(a)} dias` : ''}
+                {fmtDate(a.from)}{a.to !== a.from ? ` a ${fmtDate(a.to)}` : ''}{a.workdays != null ? ` · ${a.workdays} ${a.workdays === 1 ? 'dia útil' : 'dias úteis'}` : a.to !== a.from ? ` · ${days(a)} dias` : ''}
                 {a.employee && a.note ? ` · ${a.note}` : ''}
               </span>
             </div>
@@ -369,4 +372,17 @@ export function placedMessage(r: { absence: Absence; merged?: AbsenceSpan[]; rep
   if (r.replaced?.length) parts.push(`substitui ${r.replaced.map((m) => `${ABSENCE_TYPES[m.type].toLowerCase()} (${range(m)})`).join(', ')} nesses dias`);
   if (!parts.length) return '';
   return `${r.absence.label} ${range(r.absence)}: ${parts.join('; ')}.`;
+}
+
+function VacationLeft({ v }: { v?: VacationBalance | null }) {
+  if (!v) return <span className="vac-left" />;
+  const used = v.taken + v.booked;
+  const tip = `${v.year}: direito a ${v.allowance} · gozados ${v.taken} · marcados ${v.booked}${v.pending ? ` · pendentes ${v.pending}` : ''} · restam ${v.available}`;
+  return (
+    <span className={`vac-left${v.available < 0 ? ' neg' : v.available === 0 ? ' zero' : ''}`} title={tip}>
+      <strong>{v.available}</strong>
+      <small>{v.available === 1 ? 'resta' : 'restam'}</small>
+      <small className="muted">{used} usado{used === 1 ? '' : 's'}{v.pending ? ` · ${v.pending} pend.` : ''}</small>
+    </span>
+  );
 }
